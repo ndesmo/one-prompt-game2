@@ -1,5 +1,6 @@
 // Take a screenshot of any game state in a few seconds.
 //   node tools/shot.mjs <name> "<query>" [--steps N] [--wait ms] [--w 1280] [--h 720] [--eval "js"] [--touch]
+//                       [--keys "Space,ShiftLeft:4000,KeyS:1500"]  real time: press, or hold for ms, in order
 // The query is the page's test parameters, for example "leg=3&tod=0.6".
 import { withPage, BASE } from './browser.mjs';
 import fs from 'node:fs';
@@ -19,6 +20,11 @@ await withPage({ width: w, height: h, touch: args.includes('--touch') }, async (
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__game && (!window.__game.ready || window.__game.ready()), null, { timeout: 30000 });
   if (steps) await page.evaluate((n) => window.__game.step(n), steps);
+  for (const k of (opt('keys', '') || '').split(',').filter(Boolean)) {
+    const [key, ms] = k.split(':');
+    if (ms) { await page.keyboard.down(key); await page.waitForTimeout(+ms); if (!k.endsWith('!')) await page.keyboard.up(key); }
+    else { await page.keyboard.press(key); await page.waitForTimeout(150); }
+  }
   if (evalJs) console.log('eval:', JSON.stringify(await page.evaluate(evalJs)));
   await page.waitForTimeout(wait);
   const info = await page.evaluate(() => {

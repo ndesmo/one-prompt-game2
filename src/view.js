@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { PlaneModel } from './planeModel.js';
+import { Markers } from './markers.js';
 
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
 
@@ -66,49 +67,25 @@ export class View {
     sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 10; sc.far = 80;
     sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
 
-    // gates
-    this.gateMeshes = new Map();
-    const gateGeo = new THREE.TorusGeometry(24, 0.9, 8, 48);
-    for (const g of world.gates) {
-      const m = new THREE.Mesh(gateGeo, new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.9, fog: false }));
-      m.position.set(g.x, g.y, g.z);
-      m.rotation.y = g.yaw;
-      scene.add(m);
-      this.gateMeshes.set(g, m);
-    }
-
-    // targets
+    // target discs (grey-box stand-ins until the props are built)
     this.targetMeshes = [];
     for (const t of world.targets) {
       const grp = new THREE.Group();
       const ring = (r0, r1, c) => {
-        const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+        const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, side: THREE.DoubleSide }));
         grp.add(m); return m;
       };
-      ring(0, RADII.bull, 0xd43d2a).position.y = 0.12;
-      ring(RADII.bull, RADII.good, 0xf4ead8).position.y = 0.08;
-      ring(RADII.good, RADII.ok, 0xd43d2a).position.y = 0.04;
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(3, 3, 400, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.35, fog: false, depthWrite: false }));
-      beam.position.y = 200;
-      grp.add(beam);
-      grp.userData.beam = beam;
+      ring(0, RADII.bull, 0xb3261e).position.y = 0.12;
+      ring(RADII.bull, RADII.good, 0xe9e2d0).position.y = 0.08;
+      ring(RADII.good, RADII.ok, 0xb3261e).position.y = 0.04;
       scene.add(grp);
       this.targetMeshes.push(grp);
     }
-    // landing zone marker
     this.homeBeam = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 500, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.35, fog: false, depthWrite: false }));
     this.homeBeam.position.set(0, 250, 0);
     scene.add(this.homeBeam);
 
-    // predicted impact ring
-    this.impactRing = new THREE.Mesh(new THREE.RingGeometry(3.2, 4.4, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false, fog: false }));
-    this.impactRing.renderOrder = 10;
-    scene.add(this.impactRing);
-
-    // sacks
-    this.sackGeo = new THREE.BoxGeometry(1.0, 0.7, 0.7);
-    this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc9a56b, roughness: 0.9 });
-    this.sackMeshes = new Map();
+    this.markers = new Markers(scene, world);
 
     // shoreline foam map (the rocks are borrowed for one frame, then put back)
     this.ocean.uniforms.uShore.value = rockSet.bakeShore(r, world.rect);
@@ -128,7 +105,7 @@ export class View {
     this.camera.updateProjectionMatrix();
   }
 
-  onEvent() {}
+  onEvent(ev, sim) { this.markers.onEvent(ev, sim); }
 
   update(sim, alpha, dt) {
     const a = sim.prev, b = sim.plane;
@@ -163,43 +140,14 @@ export class View {
     const fov = 60 + speedK * 14;
     if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = damp(this.camera.fov, fov, 3, dt); this.camera.updateProjectionMatrix(); }
 
-    // gates
-    const leg = sim.currentLeg;
-    for (const [g, m] of this.gateMeshes) {
-      const live = g.leg === sim.leg && !sim.gateDone.has(g) && sim.phase === 'play';
-      m.visible = live;
-      if (live) m.rotation.z = t * 0.3;
-    }
     // targets
     this.world.targets.forEach((tg, i) => {
-      const grp = this.targetMeshes[i];
       const p = sim.targetPos(tg);
-      grp.position.set(p.x, p.y, p.z);
-      grp.userData.beam.visible = i === sim.leg && sim.phase === 'play';
+      this.targetMeshes[i].position.set(p.x, p.y, p.z);
     });
     this.homeBeam.visible = sim.leg >= this.world.targets.length && sim.phase === 'play';
-
-    // impact prediction
-    const im = sim.impact;
-    this.impactRing.visible = im.valid && sim.phase === 'play' && Math.hypot(im.x - px, im.z - pz) < 900;
-    if (im.valid) {
-      this.impactRing.position.set(im.x, im.y + 0.3, im.z);
-      const s = clamp(Math.hypot(im.x - this.camPos.x, im.z - this.camPos.z) / 120, 0.6, 5);
-      this.impactRing.scale.setScalar(s);
-      const c = im.dist <= RADII.bull ? 0x7dff8a : im.dist <= RADII.good ? 0xd8ff7a : im.dist <= RADII.ok ? 0xffe27a : 0xffffff;
-      this.impactRing.material.color.setHex(c);
-    }
-
-    // sacks
-    const seen = new Set();
-    for (const s of sim.sacks) {
-      let m = this.sackMeshes.get(s);
-      if (!m) { m = new THREE.Mesh(this.sackGeo, this.sackMat); this.scene.add(m); this.sackMeshes.set(s, m); }
-      m.position.set(s.x, s.y + 0.35, s.z);
-      if (s.state === 'fall') m.rotation.set(s.age * 3 + s.rot, s.rot, s.age * 2);
-      seen.add(s);
-    }
-    for (const [s, m] of this.sackMeshes) if (!seen.has(s)) { this.scene.remove(m); this.sackMeshes.delete(s); }
+    const pixelScale = (this.renderer.domElement.height * 0.5) / Math.tan((this.camera.fov * Math.PI) / 360);
+    this.markers.update(sim, { x: px, y: py, z: pz, yaw, pitch, roll }, dt, this.camera, pixelScale);
 
     // atmosphere
     const tod = sim.tod;

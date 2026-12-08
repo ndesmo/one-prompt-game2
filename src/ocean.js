@@ -132,7 +132,8 @@ export class Ocean {
           vec4 n1 = texture2D(uNormalMap, p / 41.0 + uTime * vec2(0.012, 0.007));
           vec4 n2 = texture2D(uNormalMap, p.yx / 17.0 + uTime * vec2(-0.017, 0.021));
           vec4 n3 = texture2D(uNormalMap, p / 187.0 + uTime * vec2(0.004, -0.003));
-          vec2 dn = (n1.xy - 0.5) * 0.9 + (n2.xy - 0.5) * 0.7 * (1.0 - smoothstep(150.0, 900.0, dist)) + (n3.xy - 0.5) * 1.0;
+          vec4 n4 = texture2D(uNormalMap, p / 6.3 + uTime * vec2(0.03, -0.024));
+          vec2 dn = (n4.xy - 0.5) * 0.8 * (1.0 - smoothstep(30.0, 220.0, dist)) + (n1.xy - 0.5) * 0.9 + (n2.xy - 0.5) * 0.7 * (1.0 - smoothstep(150.0, 900.0, dist)) + (n3.xy - 0.5) * 1.0;
           float detail = mix(0.55, 0.28, smoothstep(200.0, 5000.0, dist));
           vec3 N = normalize(vec3(-slope.x * sFade - dn.x * detail, 1.0, -slope.y * sFade - dn.y * detail));
 
