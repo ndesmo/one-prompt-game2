@@ -45,6 +45,7 @@ export class Sim {
     };
     this.prev = { ...this.plane };
     this.checkpoint = { x: START.x, y: FLOAT_H, z: START.z, yaw: START.yaw, onWater: true };
+    this.trail = []; // recent safe states, for putting the plane back after a crash
     this.impact = { x: 0, y: 0, z: 0, valid: false, t: 0 };
     this.endTimer = 0;
     this.finalTime = 0;
@@ -142,6 +143,10 @@ export class Sim {
     if (p.crashed > 0) this.stepCrash();
     else if (p.onWater) this.stepWater(ctrl);
     else this.stepAir(ctrl);
+    if (p.crashed <= 0 && this.tick % 30 === 0) {
+      this.trail.push({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, onWater: p.onWater, speed: p.speed, throttle: p.throttle });
+      if (this.trail.length > 16) this.trail.shift();
+    }
     this.stepDrop(ctrl);
     this.stepSacks();
     this.stepGates();
@@ -296,7 +301,15 @@ export class Sim {
   }
 
   respawn() {
-    const p = this.plane, c = this.checkpoint;
+    const p = this.plane;
+    // Go back about six seconds along the path actually flown, a little higher, wings level.
+    let c = this.checkpoint;
+    if (this.trail.length) {
+      const i = Math.max(0, this.trail.length - 12);
+      const t = this.trail[i];
+      c = t.onWater ? { ...t } : { ...t, y: t.y + 12 };
+      this.trail.length = i;
+    }
     p.crashed = 0;
     p.x = c.x; p.y = c.y; p.z = c.z; p.yaw = c.yaw;
     p.pitch = 0; p.roll = 0; p.rollVel = 0; p.pitchVel = 0; p.yawRate = 0;
@@ -305,6 +318,7 @@ export class Sim {
     p.throttle = c.onWater ? 0 : 0.8;
     p.vx = -Math.sin(p.yaw) * p.speed; p.vy = 0; p.vz = -Math.cos(p.yaw) * p.speed;
     p.boost = Math.max(p.boost, 0.5);
+    p.invuln = 1.0;
     this.prev = { ...p };
     this.emit('respawn', {});
   }

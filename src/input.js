@@ -50,7 +50,8 @@ export class Input {
     c.x = clamp(ox, -1, 1);
     c.y = clamp(oy, -1, 1);
     c.boost = k.has('ShiftLeft') || k.has('ShiftRight') || this.mouse.boost || this.touch.boost;
-    c.slow = k.has('ControlLeft') || k.has('ControlRight') || k.has('KeyC') || this.touch.slow;
+    // Ctrl is deliberately not a game key: Ctrl+W, Ctrl+S and Ctrl+D are browser shortcuts.
+    c.slow = k.has('KeyC') || k.has('KeyX') || k.has('KeyQ') || this.touch.slow;
     return c;
   }
 }

@@ -104,7 +104,7 @@ well you flew.
 ### Controls
 
 - Keyboard: `A`/`D` or ←/→ bank and turn, `W`/`S` or ↑/↓ pitch (`S` pulls up; `I` inverts),
-  `Shift` boost, `Ctrl` or `C` slow down (flaps), `Space` drop mail, `P`/`Esc` pause,
+  `Shift` boost, `C` slow down (flaps; not `Ctrl`, because Ctrl+W closes the tab), `Space` drop mail, `P`/`Esc` pause,
   `R` restart from the last gate.
 - Mouse: optional. Click to capture the mouse, then the plane follows the pointer; left click
   drops, right click boosts.

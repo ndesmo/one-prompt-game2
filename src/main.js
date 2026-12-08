@@ -55,14 +55,14 @@ function handle(ev) {
     case 'delivered': {
       const next = sim.leg < world.targets.length ? `Next: ${world.targets[sim.leg].blurb}` : 'The lamp is lit. Bring her home.';
       hud.banner(`${GRADE[ev.grade]}<small>${ev.target.name} · ${next}</small>`, 4.5);
-      if (sim.leg >= world.targets.length) hud.hint('Hold <b>Ctrl</b> to slow down and settle onto the water in the harbour', 14);
+      if (sim.leg >= world.targets.length) hud.hint('Hold <b>C</b> to slow down and settle onto the water in the harbour', 14);
       break;
     }
     case 'miss':
       hud.banner(`Missed<small>${Math.round(ev.dist)} m off — come around again</small>`, 3);
       break;
     case 'crash':
-      hud.banner('Crashed<small>back to the last ring</small>', 2.2);
+      hud.banner('Crashed', 2.0);
       break;
     case 'landed':
       hud.show(false);
