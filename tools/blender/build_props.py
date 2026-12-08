@@ -471,21 +471,21 @@ trawler = b.finish()
 
 # ---------------------------------------------------------------- Old Tom: the weather station (origin = top of the pad)
 b = Builder("Station")
-b.cyl(0, 0, -4.0, 0.0, 9.6, 9.0, "stone", STONE, 24)
+b.cyl(0, 0, -9.0, 0.0, 10.4, 9.0, "stone", STONE, 24)
 b.mark(0, 0, 0.02)
 # hut
-b.box(17, 6, -4.0, 10.6, 7.6, 4.0, "stone", STONE)
-b.house(17, 6, 0.0, 9, 6, 2.6, 1.6, 0.0, ("iron", col("9fb5a8")), ("iron", RUST), False, 1.0, RED, rng)
+b.box(15, 5, -9.0, 10.6, 7.6, 9.0, "stone", STONE)
+b.house(15, 5, 0.0, 9, 6, 2.6, 1.6, 0.0, ("iron", col("9fb5a8")), ("iron", RUST), False, 1.0, RED, rng)
 # radome
-b.cyl(15, -9, -4.0, 2.4, 2.4, 2.3, "plaster", WHITE, 14)
+b.cyl(13, -9, -9.0, 2.4, 2.6, 2.3, "plaster", WHITE, 14)
 prof = [(2.3, 2.4, "paint", WHITE)]
 for i in range(1, 9):
     a = -0.5 + i / 8 * (math.pi / 2 + 0.5)
     prof.append((3.3 * math.cos(a), 4.2 + 3.3 * math.sin(a), "paint", WHITE))
-b.lathe(15, -9, prof, 18, cap=False)
+b.lathe(13, -9, prof, 18, cap=False)
 # lattice mast with a lamp
-mx, my, mh = -15.0, -6.0, 16.0
-b.box(mx, my, -4.0, 3.2, 3.2, 4.0, "stone", STONE)
+mx, my, mh = -13.0, -5.0, 16.0
+b.box(mx, my, -9.0, 3.2, 3.2, 9.0, "stone", STONE)
 for sx in (-1, 1):
     for sy in (-1, 1):
         for k in range(8):
@@ -509,12 +509,12 @@ for a in range(3):
 # instrument screen and fuel drums
 for sx in (-1, 1):
     for sy in (-1, 1):
-        b.box(-4 + sx * 0.5, 15 + sy * 0.5, -3.0, 0.08, 0.08, 4.3, "paint", WHITE)
-b.box(-4, 15, 1.3, 1.3, 1.3, 1.1, "paint", WHITE)
-b.box(-4, 15, 2.4, 1.6, 1.6, 0.1, "paint", WHITE)
+        b.box(-4 + sx * 0.5, 13 + sy * 0.5, -6.0, 0.08, 0.08, 7.3, "paint", WHITE)
+b.box(-4, 13, 1.3, 1.3, 1.3, 1.1, "paint", WHITE)
+b.box(-4, 13, 2.4, 1.6, 1.6, 0.1, "paint", WHITE)
 for i in range(4):
-    b.cyl(24.2, 1.5 + i * 0.75, -3.0, 0.95, 0.33, 0.33, "paint", rng.choice([RED, BLUE, OXIDE]), 9)
-b.lamppost(10.5, 1.5, -1.0, 4.2)
+    b.cyl(21.6, 3.5 + i * 0.75, -8.0, 0.95, 0.33, 0.33, "paint", rng.choice([RED, BLUE, OXIDE]), 9)
+b.lamppost(9.2, 1.0, -6.0, 9.2)
 station = b.finish()
 
 # ---------------------------------------------------------------- Harrow harbour (origin = HOME; +X east, -Y is south, towards the quay)

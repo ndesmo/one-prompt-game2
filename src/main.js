@@ -13,12 +13,24 @@ const num = (k) => (q.has(k) ? parseFloat(q.get(k)) : null);
 const world = buildWorld(7);
 const [rockVariants, propRoot] = await Promise.all([loadRockVariants(), loadProps()]);
 const rockSet = new RockSet(world, rockVariants);
-// the summit pad sits on whatever the rock really is up there
+// The summit station goes on the flattest high ground the rock really has near its marked spot.
 {
   const st = world.targets.find((t) => t.id === 'station');
-  let top = -Infinity;
-  for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI * 2, r = i === 8 ? 0 : 8; top = Math.max(top, rockSet.heightAt(st.x + Math.cos(a) * r, st.z + Math.sin(a) * r)); }
-  if (top > 0) st.y = Math.round((top + 0.3) * 10) / 10;
+  const ring = (x, z, r) => { let lo = Infinity, hi = -Infinity; for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const h = rockSet.heightAt(x + Math.cos(a) * r, z + Math.sin(a) * r); lo = Math.min(lo, h); hi = Math.max(hi, h); } return [lo, hi]; };
+  let best = null;
+  for (let dx = -70; dx <= 70; dx += 5) for (let dz = -70; dz <= 70; dz += 5) {
+    const x = st.x + dx, z = st.z + dz;
+    const c = rockSet.heightAt(x, z);
+    if (!(c > 0)) continue;
+    const [lo1] = ring(x, z, 10), [lo2] = ring(x, z, 22);
+    const score = Math.min(c, lo1) * 1.0 + Math.min(lo1, lo2) * 0.6; // high, and still high all round
+    if (!best || score > best.score) best = { x, z, score };
+  }
+  if (best) {
+    st.x = best.x; st.z = best.z;
+    const [, hi] = ring(st.x, st.z, 9);
+    st.y = Math.round((Math.max(hi, rockSet.heightAt(st.x, st.z)) + 0.3) * 10) / 10;
+  }
 }
 const propSet = new PropSet(world, propRoot);
 const collider = {
