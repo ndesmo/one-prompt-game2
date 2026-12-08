@@ -120,6 +120,16 @@ export class Ocean {
         float fhash(vec2 p) { p = fract(mod(p, 289.0) * vec2(0.1234, 0.3454)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float fnoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
+        // the sky as the sea reflects it: smeared sideways, or detail on the horizon turns into vertical streaks
+        vec3 skyRefl(vec3 d) {
+          vec3 s = vec3(0.0);
+          for (int i = 0; i < 4; i++) {
+            float a = (float(i) - 1.5) * 0.1;
+            float c = cos(a), sn = sin(a);
+            s += skySample(vec3(d.x * c - d.z * sn, d.y, d.x * sn + d.z * c));
+          }
+          return s * 0.25;
+        }
         varying vec3 vWorld; varying vec2 vBase; varying float vFade;
         void main() {
           vec3 V = cameraPosition - vWorld;
@@ -143,7 +153,7 @@ export class Ocean {
           F = min(F, mix(1.0, 0.72, smoothstep(300.0, 4000.0, dist)));
           vec3 R = reflect(-V, N);
           R.y = abs(R.y) + 0.015; R = normalize(R);
-          vec3 refl = skySample(R);
+          vec3 refl = skyRefl(R);
 
           // the body of the water: deep blue-green lit by the sky overhead and a little sun through wave tops
           vec3 skyUp = skySample(vec3(0.0, 1.0, 0.0));
