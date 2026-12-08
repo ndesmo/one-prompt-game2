@@ -57,7 +57,7 @@ export class Markers {
 
     // effects
     this.particles = new Particles(scene);
-    const wake = { max: 220, life: 8, flat: true, onWater: true, width0: 0.5, widthGrow: 0.8, opacity: 0.8 };
+    const wake = { max: 220, life: 8, flat: true, onWater: true, width0: 0.5, widthGrow: 1.3, opacity: 0.8 };
     this.wakes = [new Ribbon(scene, wake), new Ribbon(scene, wake)];
     const vap = { max: 70, life: 0.7, flat: false, width0: 0.03, widthGrow: 0.3, opacity: 0.16, lit: 0.0, color: [0.9, 0.9, 0.9] };
     this.vapour = [new Ribbon(scene, vap), new Ribbon(scene, vap)];

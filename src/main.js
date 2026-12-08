@@ -4,6 +4,7 @@ import { loadRockVariants, RockSet } from './rocks.js';
 import { Input } from './input.js';
 import { View } from './view.js';
 import { Hud } from './hud.js';
+import { GameAudio } from './audio.js';
 
 const q = new URLSearchParams(location.search);
 const num = (k) => (q.has(k) ? parseFloat(q.get(k)) : null);
@@ -23,6 +24,11 @@ const canvas = document.getElementById('c');
 const input = new Input(canvas);
 const view = new View(canvas, world, sim, rockSet);
 const hud = new Hud();
+const audio = new GameAudio();
+const wake = () => audio.start();
+window.addEventListener('keydown', wake);
+window.addEventListener('pointerdown', wake);
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyM') audio.toggleMute(); });
 const $ = (id) => document.getElementById(id);
 
 let paused = false;
@@ -39,6 +45,7 @@ function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); retu
 
 function handle(ev) {
   view.onEvent(ev, sim);
+  audio.onEvent(ev, sim);
   switch (ev.type) {
     case 'start':
       $('title').classList.add('hidden');
@@ -111,12 +118,14 @@ function frame(now) {
   const alpha = manual ? 1 : acc / DT;
   view.update(sim, alpha, paused ? 0 : dt);
   hud.update(sim, view.camera, dt);
+  if (!paused) audio.update(sim, dt);
+  else if (audio.ctx) { audio.engGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); audio.windGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); }
 }
 requestAnimationFrame(frame);
 
 // Test hooks. `step` only advances time; it never changes the game state itself.
 window.__game = {
-  sim, view, world,
+  sim, view, world, audio,
   ready: () => view.ready,
   step(n = 1) { for (let i = 0; i < n; i++) stepOnce(); },
   fps: () => fps,

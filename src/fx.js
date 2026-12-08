@@ -31,9 +31,15 @@ export class Ribbon {
         void main() {
           float edge = 1.0 - abs(vDat.x * 2.0 - 1.0);
           float a = vDat.y * smoothstep(0.0, 0.45, edge);
-          float foam = n(vWorld.xz * 2.3) * 0.5 + n(vWorld.xz * 0.7 + 7.0) * 0.5;
-          a *= mix(1.0, 0.9 * smoothstep(0.3, 0.72, foam + edge * 0.35 - (1.0 - vDat.y) * 0.5), uLit);
-          vec3 light = skySample(vec3(0.0, 1.0, 0.0)) * 1.5 + uSunCol * uSunVis * 0.32 + 0.02;
+          if (uLit > 0.5) {
+            vec2 p = vWorld.xz;
+            float foam = n(p * 1.3) * 0.4 + n(p * 4.1 + 7.0) * 0.35 + n(p * 12.7 + 3.0) * 0.25;
+            float thr = mix(0.9, 0.3, clamp(vDat.y * vDat.y * 1.6, 0.0, 1.0));
+            float cover = smoothstep(thr, thr + 0.3, foam);
+            float rag = edge - n(p * 2.1 + 11.0) * 0.55 - n(p * 7.0) * 0.2;
+            a = smoothstep(0.0, 0.25, rag) * (0.12 + 0.5 * cover) * (0.35 + 0.65 * vDat.y) * smoothstep(0.0, 0.12, vDat.y);
+          }
+          vec3 light = skySample(vec3(0.0, 1.0, 0.0)) * 1.1 + uSunCol * uSunVis * 0.22 + 0.02;
           vec3 col = uColor * mix(vec3(1.0), light, uLit);
           col = applyHaze(col, vWorld, cameraPosition);
           gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
