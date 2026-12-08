@@ -56,7 +56,7 @@ export class PlaneModel {
           const m = o.material;
           if (m.map) m.map.anisotropy = 8;
           if (m.name === 'Glass') { m.envMapIntensity = 1.6; }
-          if (m.name === 'Paint') { m.envMapIntensity = 1.0; m.normalScale.set(0.9, 0.9); }
+          if (m.name === 'Paint') { m.envMapIntensity = 0.7; m.normalScale.set(0.9, 0.9); }
           if (m.name.startsWith('Lamp')) { this.lamps.push(m); m.userData.base = m.emissiveIntensity; }
         }
         if (['Prop', 'AileronL', 'AileronR', 'Elevator', 'Rudder'].includes(o.name)) this.parts[o.name] = o;
