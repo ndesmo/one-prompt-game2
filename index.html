@@ -1,5 +1,33 @@
 <!doctype html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nothing here yet</title>
-<p>Nothing here yet. The game will replace this page.</p>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Saltwing — the evening mail</title>
+<meta name="description" content="Fly the evening mail through an archipelago of sea stacks before the light goes.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hidden">
+  <div id="task"><div id="taskCount"></div><div id="taskName"></div></div>
+  <div id="gauges">
+    <div class="g"><span id="spd">0</span><small>kt</small></div>
+    <div class="g"><span id="alt">0</span><small>ft</small></div>
+    <div id="boostWrap"><div id="boostBar"></div></div>
+  </div>
+  <div id="marker"><div id="markerArrow"></div><div id="markerLabel"></div></div>
+  <div id="banner"></div>
+  <div id="hint"></div>
+</div>
+<div id="title" class="overlay">
+  <h1>SALTWING</h1>
+  <h2>the evening mail</h2>
+  <p id="startPrompt">Press <b>Space</b> to start</p>
+  <p class="keys"><b>A D</b> bank &nbsp; <b>W S</b> pitch (S pulls up, <b>I</b> inverts) &nbsp; <b>Shift</b> throttle / boost &nbsp; <b>Ctrl</b> or <b>C</b> slow &nbsp; <b>Space</b> drop mail</p>
+</div>
+<div id="ending" class="overlay hidden"></div>
+<div id="pause" class="overlay hidden"><h2>Paused</h2><p>Press <b>P</b> to carry on</p></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

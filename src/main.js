@@ -1,0 +1,133 @@
+import { buildWorld, HOME } from './world.js';
+import { Sim, DT } from './sim.js';
+import { buildRockGeometry, RockCollider } from './rocks.js';
+import { Input } from './input.js';
+import { View } from './view.js';
+import { Hud } from './hud.js';
+
+const q = new URLSearchParams(location.search);
+const num = (k) => (q.has(k) ? parseFloat(q.get(k)) : null);
+
+const world = buildWorld(7);
+const rockGeoms = world.rocks.map((rock) => ({ rock, geo: buildRockGeometry(rock) }));
+const collider = new RockCollider();
+for (const { rock, geo } of rockGeoms) collider.add(geo, rock.x, 0, rock.z, rock.r * 1.7, rock.h * 1.15);
+
+const sim = new Sim(world, collider, { leg: num('leg') });
+if (num('tod') != null) sim.todOverride = num('tod');
+if (q.has('pos')) {
+  const [x, y, z] = q.get('pos').split(',').map(Number);
+  sim.placePlane(x, y, z, num('hdg') != null ? (num('hdg') * Math.PI) / 180 : null);
+}
+
+const canvas = document.getElementById('c');
+const input = new Input(canvas);
+const view = new View(canvas, world, sim, rockGeoms);
+const hud = new Hud();
+const $ = (id) => document.getElementById(id);
+
+let paused = false;
+const manual = q.has('manual'); // tests advance time themselves with __game.step
+input.onPause = () => {
+  if (sim.phase !== 'play') return;
+  paused = !paused;
+  $('pause').classList.toggle('hidden', !paused);
+};
+input.onRestart = () => { if (sim.phase === 'play' && sim.plane.crashed <= 0) sim.respawn(); };
+
+const GRADE = { bullseye: 'Bullseye!', good: 'Good drop', ok: 'Delivered' };
+function fmtTime(t) { const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, '0')}`; }
+
+function handle(ev) {
+  view.onEvent(ev, sim);
+  switch (ev.type) {
+    case 'start':
+      $('title').classList.add('hidden');
+      hud.show(true);
+      hud.hint('Hold <b>Shift</b> to open the throttle, then <b>S</b> to lift off', 12);
+      break;
+    case 'liftoff':
+      if (sim.leg === 0 && sim.gatesHit === 0) hud.hint('<b>A</b> <b>D</b> bank and turn &nbsp; <b>W</b> <b>S</b> pitch &nbsp; follow the marker', 9);
+      break;
+    case 'gate':
+      if (sim.leg === 0 && sim.gatesHit === 1) hud.hint('Rings refill <b>Shift</b> boost. Line the white circle up with the target and press <b>Space</b>', 10);
+      break;
+    case 'delivered': {
+      const next = sim.leg < world.targets.length ? `Next: ${world.targets[sim.leg].blurb}` : 'The lamp is lit. Bring her home.';
+      hud.banner(`${GRADE[ev.grade]}<small>${ev.target.name} · ${next}</small>`, 4.5);
+      if (sim.leg >= world.targets.length) hud.hint('Hold <b>Ctrl</b> to slow down and settle onto the water in the harbour', 14);
+      break;
+    }
+    case 'miss':
+      hud.banner(`Missed<small>${Math.round(ev.dist)} m off — come around again</small>`, 3);
+      break;
+    case 'crash':
+      hud.banner('Crashed<small>back to the last ring</small>', 2.2);
+      break;
+    case 'landed':
+      hud.show(false);
+      showEnding();
+      break;
+  }
+}
+
+function showEnding() {
+  const s = sim.summary();
+  const stars = (g) => ({ bullseye: '★★★', good: '★★☆', ok: '★☆☆' }[g] || '☆☆☆');
+  const rows = s.deliveries.map((d) => `<tr><td>${d.target.name}</td><td>${stars(d.grade)}</td></tr>`).join('');
+  $('ending').innerHTML = `<h2 class="endTitle">The evening mail is in</h2>
+    <table>${rows}</table>
+    <p>${fmtTime(s.time)} in the air · ${s.gates} of ${s.gatesTotal} rings · ${s.crashes} ${s.crashes === 1 ? 'crash' : 'crashes'}</p>
+    <h3>${s.rank}</h3><p class="again">Press <b>Enter</b> to fly again</p>`;
+  setTimeout(() => $('ending').classList.remove('hidden'), manual ? 0 : 2500);
+}
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter' && sim.phase === 'ending' && sim.endTimer > 3) location.search = '';
+});
+
+if (sim.phase === 'play') { $('title').classList.add('hidden'); hud.show(true); }
+
+function stepOnce() {
+  const ctrl = input.sample(DT);
+  sim.step(ctrl);
+  ctrl.start = false;
+  if (sim.phase !== 'play') ctrl.drop = false;
+  for (const ev of sim.events) handle(ev);
+  sim.events.length = 0;
+}
+
+let last = performance.now(), acc = 0, fpsT = 0, fpsN = 0, fps = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  fpsT += dt; fpsN++;
+  if (fpsT > 0.5) { fps = fpsN / fpsT; fpsT = 0; fpsN = 0; }
+  if (!manual && !paused) {
+    acc += dt;
+    let n = 0;
+    while (acc >= DT && n < 5) { stepOnce(); acc -= DT; n++; }
+    if (n === 5) acc = 0;
+  }
+  const alpha = manual ? 1 : acc / DT;
+  view.update(sim, alpha, paused ? 0 : dt);
+  hud.update(sim, view.camera, dt);
+}
+requestAnimationFrame(frame);
+
+// Test hooks. `step` only advances time; it never changes the game state itself.
+window.__game = {
+  sim, view, world,
+  step(n = 1) { for (let i = 0; i < n; i++) stepOnce(); },
+  fps: () => fps,
+  state() {
+    const p = sim.plane, o = sim.objective();
+    return {
+      phase: sim.phase, leg: sim.leg, time: sim.time, tick: sim.tick,
+      x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, roll: p.roll, speed: p.speed,
+      onWater: p.onWater, crashed: p.crashed > 0, boost: p.boost,
+      obj: o, impact: { ...sim.impact }, deliveries: sim.deliveries.length, crashes: sim.crashes,
+      gates: sim.currentLeg.gates.filter((g) => !sim.gateDone.has(g)).map((g) => ({ x: g.x, y: g.y, z: g.z })),
+    };
+  },
+};

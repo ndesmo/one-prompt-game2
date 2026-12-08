@@ -1,0 +1,26 @@
+html, body { margin: 0; height: 100%; background: #0b0f16; overflow: hidden; font-family: Georgia, 'Times New Roman', serif; color: #fff4e2; }
+canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.hidden { display: none !important; }
+.overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+#title h1 { font-size: clamp(48px, 11vw, 150px); letter-spacing: .18em; margin: 0 0 0 .18em; font-weight: 400; }
+#title h2 { font-size: clamp(16px, 2.4vw, 30px); font-weight: 400; font-style: italic; margin: .2em 0 2.2em; opacity: .9; }
+#title p { font-size: clamp(15px, 1.7vw, 22px); margin: .4em 1em; }
+#title .keys { font-size: clamp(11px, 1.1vw, 15px); opacity: .8; font-family: system-ui, sans-serif; position: absolute; bottom: 4vh; }
+#hud { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, 'Segoe UI', sans-serif; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
+#task { position: absolute; left: 3vw; top: 3vh; }
+#taskCount { font-size: 13px; letter-spacing: .2em; text-transform: uppercase; opacity: .8; }
+#taskName { font-family: Georgia, serif; font-size: clamp(20px, 2.4vw, 32px); }
+#gauges { position: absolute; left: 3vw; bottom: 4vh; display: flex; gap: 18px; align-items: flex-end; }
+#gauges .g span { font-size: 28px; font-variant-numeric: tabular-nums; }
+#gauges small { font-size: 12px; opacity: .7; margin-left: 3px; }
+#boostWrap { width: 120px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); margin-bottom: 9px; overflow: hidden; }
+#boostBar { height: 100%; width: 100%; background: #ffd27a; }
+#marker { position: absolute; left: 0; top: 0; will-change: transform; }
+#markerArrow { width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-bottom: 16px solid #ffd27a; position: absolute; left: -9px; top: -8px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); }
+#markerLabel { position: absolute; left: 14px; top: -9px; white-space: nowrap; font-size: 13px; letter-spacing: .05em; }
+#banner { position: absolute; left: 0; right: 0; top: 16vh; text-align: center; font-family: Georgia, serif; font-size: clamp(24px, 4vw, 52px); opacity: 0; transition: opacity .4s; }
+#banner small { display: block; font-size: .45em; font-family: system-ui, sans-serif; letter-spacing: .12em; opacity: .85; margin-top: .3em; }
+#hint { position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; font-size: clamp(14px, 1.5vw, 19px); opacity: 0; transition: opacity .5s; }
+#hint b, #title b, #pause b { font-family: system-ui, sans-serif; font-size: .85em; border: 1px solid rgba(255,255,255,.6); border-radius: 5px; padding: 1px 7px; background: rgba(0,0,0,.25); }
+#ending { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(0,0,0,.45)); }
+#pause { background: rgba(5,8,14,.5); }
