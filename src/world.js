@@ -3,7 +3,7 @@
 import { mulberry32, clamp } from './util.js';
 
 export const SEA_Y = 0;
-export const FLOAT_H = 1.55; // height of the plane's origin above the water when floating
+export const FLOAT_H = 1.85; // height of the plane's origin above the water when floating
 
 export const HOME = { x: 0, z: 0 };
 export const START = { x: 60, z: 0, yaw: Math.PI / 2 }; // facing west

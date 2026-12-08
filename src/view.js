@@ -10,26 +10,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { PlaneModel } from './planeModel.js';
 
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
-
-function placeholderPlane() {
-  const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0xe9e2d0, roughness: 0.5 });
-  const red = new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.5 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.4 });
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-  add(new THREE.CapsuleGeometry(0.75, 5.5, 6, 12).rotateX(Math.PI / 2), body, 0, 0.3, 0.3);
-  add(new THREE.BoxGeometry(11, 0.18, 1.7), red, 0, 1.25, -0.6);
-  add(new THREE.BoxGeometry(3.6, 0.12, 1.0), red, 0, 0.6, 3.6);
-  add(new THREE.BoxGeometry(0.12, 1.5, 1.1), red, 0, 1.2, 3.7);
-  add(new THREE.CapsuleGeometry(0.42, 5.2, 4, 10).rotateX(Math.PI / 2), body, -1.5, -1.15, -0.2);
-  add(new THREE.CapsuleGeometry(0.42, 5.2, 4, 10).rotateX(Math.PI / 2), body, 1.5, -1.15, -0.2);
-  add(new THREE.CylinderGeometry(0.8, 0.8, 0.9, 16).rotateX(Math.PI / 2), dark, 0, 0.3, -3.4);
-  const prop = add(new THREE.BoxGeometry(2.6, 0.16, 0.06), dark, 0, 0.3, -3.95);
-  g.userData.prop = prop;
-  return g;
-}
 
 export class View {
   constructor(canvas, world, sim, rockGeoms) {
@@ -51,7 +34,7 @@ export class View {
     scene.add(sun.target);
 
     this.ready = false;
-    this.skyTex = loadSkyTextures(() => { this.ready = true; });
+    this.skyTex = loadSkyTextures(() => { this.skyReady = true; });
     this.sky = new Sky(r, scene);
     this.ocean = new Ocean();
     scene.add(this.ocean.mesh);
@@ -59,7 +42,7 @@ export class View {
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, rt);
     this.composer.addPass(new RenderPass(scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.5, 2.2);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.08, 0.4, 3.0);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
@@ -74,9 +57,18 @@ export class View {
     // plane
     this.plane = new THREE.Group();
     this.plane.rotation.order = 'YXZ';
-    this.planeModel = placeholderPlane();
-    this.plane.add(this.planeModel);
+    this.planeModel = new PlaneModel(() => { this.modelReady = true; });
+    this.plane.add(this.planeModel.group);
     scene.add(this.plane);
+
+    // the sun casts shadows only around the plane: wing on fuselage, struts on floats
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    const sc = sun.shadow.camera;
+    sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 10; sc.far = 80;
+    sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
 
     // gates
     this.gateMeshes = new Map();
@@ -145,8 +137,7 @@ export class View {
     const bob = b.onWater ? Math.sin(t * 1.7) * 0.06 * (1 - clamp(b.speed / 20, 0, 1)) : 0;
     this.plane.position.set(px, py + bob, pz);
     this.plane.rotation.set(pitch, yaw, -roll);
-    const prop = this.planeModel.userData.prop;
-    if (prop) prop.rotation.z += dt * (8 + b.throttle * 60);
+    this.planeModel.update(b, dt);
 
     // chase camera
     const speedK = clamp((b.speed - SPEED.slow) / (SPEED.boost - SPEED.slow), 0, 1);
@@ -156,7 +147,7 @@ export class View {
       this.camPitch = damp(this.camPitch, pitch, 2.6, dt);
       this.camRoll = damp(this.camRoll, roll * 0.32, 3, dt);
     }
-    const dist = 15.5 + speedK * 2.5, height = 3.6;
+    const dist = 13.5 + speedK * 2.5, height = 3.4;
     const cp = Math.cos(this.camPitch * 0.75), sp = Math.sin(this.camPitch * 0.75);
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
     const want = new THREE.Vector3(px - fx * dist * cp, py + height - sp * dist + 0.6, pz - fz * dist * cp);
@@ -216,8 +207,10 @@ export class View {
     this.sun.color.setRGB(A.sun[0], A.sun[1], A.sun[2]);
     this.sun.intensity = A.sunI * skyUniforms.uSunVis.value;
     this.sun.target.position.set(px, py, pz);
-    this.sun.position.set(px + A.sunDir.x * 200, py + Math.max(A.sunDir.y, 0.03) * 200, pz + A.sunDir.z * 200);
-    if (this.ready) this.sky.updateEnv(tod);
+    this.sun.position.set(px + A.sunDir.x * 40, py + Math.max(A.sunDir.y, 0.03) * 40, pz + A.sunDir.z * 40);
+    this.planeModel.setNight(A.night, skyUniforms.uTime.value);
+    this.ready = !!(this.skyReady && this.modelReady);
+    if (this.skyReady) this.sky.updateEnv(tod);
     this.ocean.update(this.camPos.x, this.camPos.z);
     this.composer.render();
   }

@@ -40,7 +40,7 @@ vec3 skySample(vec3 d) {
   float low = 1.0 - clamp(d.y * 1.6, 0.0, 1.0);
   c *= mix(vec3(1.0), uGradeWarm, sunSide * sunSide * low);
   c *= mix(uGradeCool, vec3(1.0), sunSide * 0.6 + 0.4 * low);
-  return c / (1.0 + c * 0.11); // soft shoulder: the area round the sun keeps its colour
+  return c / (1.0 + c * 0.2); // soft shoulder: the area round the sun keeps its colour
 }
 // Haze colour for a view direction: warmer and brighter looking toward the sun.
 vec3 hazeColor(vec3 viewDir) {

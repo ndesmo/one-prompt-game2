@@ -40,7 +40,7 @@ export class Sim {
       pitchVel: 0, rollVel: 0, yawRate: 0,
       speed: 0, throttle: 0,
       onWater: true, crashed: 0, boost: 1,
-      gload: 1, flaps: 0, dropCooldown: 0,
+      gload: 1, flaps: 0, dropCooldown: 0, cx: 0, cy: 0,
       spin: [0, 0, 0],
     };
     this.prev = { ...this.plane };
@@ -140,6 +140,7 @@ export class Sim {
     this.time += DT;
     this.legTime += DT;
     const p = this.plane;
+    p.cx = ctrl.x; p.cy = ctrl.y;
     if (p.crashed > 0) this.stepCrash();
     else if (p.onWater) this.stepWater(ctrl);
     else this.stepAir(ctrl);

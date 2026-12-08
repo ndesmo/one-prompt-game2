@@ -34,7 +34,7 @@ export class Hud {
     if (this.hintTimer > 0 && (this.hintTimer -= dt) <= 0) $('hint').style.opacity = 0;
     const p = sim.plane;
     $('spd').textContent = Math.round(p.speed * 1.944);
-    $('alt').textContent = Math.round(Math.max(0, p.y - 1.55) * 3.281 / 10) * 10;
+    $('alt').textContent = Math.round(Math.max(0, p.y - 1.85) * 3.281 / 10) * 10;
     $('boostBar').style.width = (p.boost * 100).toFixed(0) + '%';
 
     const n = sim.world.targets.length;
