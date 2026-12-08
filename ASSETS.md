@@ -27,7 +27,7 @@ No FLUX-generated images are committed yet.
 
 ## Building textures (Poly Haven, CC0)
 
-Used on the harbour, village and other props. Downloaded at 1k from polyhaven.com and re-saved as JPEG by `tools/blender/build_props.py`.
+Used on the harbour, village and other props. Downloaded at 1k from polyhaven.com and copied in by `tools/blender/build_props.py`.
 
 | File | Poly Haven asset | Licence |
 |---|---|---|

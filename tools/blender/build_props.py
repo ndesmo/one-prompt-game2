@@ -4,7 +4,7 @@
 #   exec(open(REPO + "/tools/blender/build_props.py").read(), {"REPO": REPO})
 # Writes public/models/props.glb and public/tex/prop_*.jpg (from Poly Haven textures in .cache/tex/props).
 # Units are metres, Z up. Local +Y is "inland" for the jetties. Each object's origin is where the game puts it.
-import bpy, bmesh, math, os, random
+import bpy, bmesh, math, os, random, shutil
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -331,15 +331,7 @@ for m in MATS:
     if m in TEX:
         src = os.path.join(REPO, ".cache", "tex", "props", TEX[m] + ".jpg")
         img = bpy.data.images.load(src, check_existing=True)
-        # a smaller copy for the game
-        out = os.path.join(REPO, "public", "tex", f"prop_{m}.jpg")
-        cp = img.copy()
-        cp.scale(1024, 1024)
-        cp.filepath_raw = out
-        cp.file_format = "JPEG"
-        bpy.context.scene.render.image_settings.quality = 82
-        cp.save_render(out)
-        bpy.data.images.remove(cp)
+        shutil.copyfile(src, os.path.join(REPO, "public", "tex", f"prop_{m}.jpg"))
         tex = nt.nodes.new("ShaderNodeTexImage")
         tex.image = img
         mix = nt.nodes.new("ShaderNodeMix")
