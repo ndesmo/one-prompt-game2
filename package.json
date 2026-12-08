@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview --port 4273 --strictPort",
     "shot": "node tools/shot.mjs",
-    "playthrough": "node tools/playthrough.mjs"
+    "playthrough": "node tools/playthrough.mjs",
+    "touchtest": "node tools/touchtest.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",
