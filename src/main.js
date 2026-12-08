@@ -118,6 +118,7 @@ requestAnimationFrame(frame);
 // Test hooks. `step` only advances time; it never changes the game state itself.
 window.__game = {
   sim, view, world,
+  ready: () => view.ready,
   step(n = 1) { for (let i = 0; i < n; i++) stepOnce(); },
   fps: () => fps,
   state() {

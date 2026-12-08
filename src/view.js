@@ -2,7 +2,14 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff } from './util.js';
 import { RADII } from './world.js';
-import { SPEED } from './sim.js';
+import { SPEED, DT } from './sim.js';
+import { skyUniforms, applyAtmosphere } from './atmos.js';
+import { Sky, loadSkyTextures } from './sky.js';
+import { Ocean } from './ocean.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
 
@@ -27,30 +34,34 @@ function placeholderPlane() {
 export class View {
   constructor(canvas, world, sim, rockGeoms) {
     this.world = world;
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
+    this.pixelRatio = Math.min(window.devicePixelRatio, 1.5);
+    r.setPixelRatio(this.pixelRatio);
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     const scene = (this.scene = new THREE.Scene());
-    scene.background = new THREE.Color(0xf3b06a);
-    scene.fog = new THREE.FogExp2(0xf0b27a, 0.00022);
+    scene.fog = new THREE.FogExp2(0xffffff, 0.0002); // switches the shared haze on; the values come from atmos.js
     this.camera = new THREE.PerspectiveCamera(62, 1, 0.5, 16000);
     this.camYaw = sim.plane.yaw; this.camPitch = 0; this.camRoll = 0;
     this.camPos = new THREE.Vector3();
     this.camInit = false;
 
-    const sun = (this.sun = new THREE.DirectionalLight(0xffc98a, 3.0));
-    sun.position.set(-1, 0.28, -0.25);
+    const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 3.0));
     scene.add(sun);
-    scene.add(new THREE.HemisphereLight(0x9fb8e8, 0x40505a, 1.1));
+    scene.add(sun.target);
 
-    // sea (grey-box)
-    const sea = new THREE.Mesh(
-      new THREE.PlaneGeometry(40000, 40000).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0x27506a, roughness: 0.25, metalness: 0.3 })
-    );
-    scene.add(sea);
-    this.sea = sea;
+    this.ready = false;
+    this.skyTex = loadSkyTextures(() => { this.ready = true; });
+    this.sky = new Sky(r, scene);
+    this.ocean = new Ocean();
+    scene.add(this.ocean.mesh);
+
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+    this.composer = new EffectComposer(r, rt);
+    this.composer.addPass(new RenderPass(scene, this.camera));
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.1, 0.5, 2.2);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
 
     // rocks
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b8378, roughness: 0.95, flatShading: false });
@@ -118,6 +129,8 @@ export class View {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.composer.setPixelRatio(this.pixelRatio);
+    this.composer.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -196,7 +209,16 @@ export class View {
     }
     for (const [s, m] of this.sackMeshes) if (!seen.has(s)) { this.scene.remove(m); this.sackMeshes.delete(s); }
 
-    this.sea.position.set(px, 0, pz);
-    this.renderer.render(this.scene, this.camera);
+    // atmosphere
+    const tod = sim.tod;
+    skyUniforms.uTime.value = (sim.tick + alpha) * DT;
+    const A = applyAtmosphere(tod, this.skyTex);
+    this.sun.color.setRGB(A.sun[0], A.sun[1], A.sun[2]);
+    this.sun.intensity = A.sunI * skyUniforms.uSunVis.value;
+    this.sun.target.position.set(px, py, pz);
+    this.sun.position.set(px + A.sunDir.x * 200, py + Math.max(A.sunDir.y, 0.03) * 200, pz + A.sunDir.z * 200);
+    if (this.ready) this.sky.updateEnv(tod);
+    this.ocean.update(this.camPos.x, this.camPos.z);
+    this.composer.render();
   }
 }
