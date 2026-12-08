@@ -8,8 +8,8 @@ const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3
 
 // A strip of quads through a list of points that age and fade.
 export class Ribbon {
-  constructor(scene, { max = 160, life = 5, flat = true, color = [1, 1, 1], width0 = 0.4, widthGrow = 1.5, opacity = 0.8, lit = 1, onWater = false }) {
-    Object.assign(this, { max, life, flat, width0, widthGrow, opacity, onWater });
+  constructor(scene, { max = 160, life = 5, flat = true, color = [1, 1, 1], width0 = 0.4, widthGrow = 1.5, opacity = 0.8, lit = 1, onWater = false, fade = 2 }) {
+    Object.assign(this, { max, life, flat, width0, widthGrow, opacity, onWater, fade });
     this.pts = [];
     const g = new THREE.BufferGeometry();
     this.pos = new Float32Array(max * 2 * 3);
@@ -76,7 +76,7 @@ export class Ribbon {
       else { _c.set(camera.position.x - p.x, camera.position.y - p.y, camera.position.z - p.z); _b.crossVectors(_a, _c).normalize(); }
       const w = this.width0 + this.widthGrow * p.age;
       const t = p.age / this.life;
-      const alpha = p.s * this.opacity * (1 - t) * (1 - t) * Math.min(1, p.age * 6 + 0.25);
+      const alpha = p.s * this.opacity * Math.pow(1 - t, this.fade) * Math.min(1, p.age * 6 + 0.25);
       const y = this.onWater ? waveHeight(p.x, p.z, time) * 0.9 + 0.1 : p.y;
       const k = i * 6;
       this.pos[k] = p.x - _b.x * w; this.pos[k + 1] = y - _b.y * w; this.pos[k + 2] = p.z - _b.z * w;

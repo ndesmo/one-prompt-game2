@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HOME, trawlerPos } from './world.js';
 import { skyUniforms } from './atmos.js';
 import { waveHeight } from './ocean.js';
+import { Ribbon } from './fx.js';
 
 const TEXTURED = ['planks', 'plaster', 'slate', 'iron', 'stone'];
 
@@ -82,6 +83,9 @@ export class PropSet {
     this.trawler = this.objects.Trawler;
     this.trawlerTarget = tgt('trawler');
     this.raft = this.objects.Raft;
+    this.wake = new Ribbon(this.group, { max: 150, life: 16, flat: true, width0: 2.4, widthGrow: 0.7, opacity: 1.15, onWater: true, fade: 0.8 });
+    this.wakeT = 0;
+    for (let t = -15; t < 0; t += 0.12) { const q = trawlerPos(this.trawlerTarget, t); this.wake.add(q.x - Math.cos(q.heading) * 10.5, 0, q.z - Math.sin(q.heading) * 10.5, 1); this.wake.pts[this.wake.pts.length - 1].age = -t; }
 
     // lamp glows: additive points that come up as the light goes
     const n = this.lamps.length;
@@ -156,12 +160,15 @@ export class PropSet {
     return false;
   }
 
-  update(sim, time, night, pixelScale) {
+  update(sim, time, night, pixelScale, dt = 0, camera = null) {
     // the trawler steams round its circuit, pitching a little
     const tp = trawlerPos(this.trawlerTarget, sim.time);
     const tr = this.trawler;
     tr.position.set(tp.x, waveHeight(tp.x, tp.z, time) * 0.5 - 0.15, tp.z);
     tr.rotation.set(Math.sin(time * 0.9) * 0.035, -tp.heading, Math.sin(time * 0.7 + 1) * 0.03, 'YXZ');
+    this.wakeT -= dt;
+    if (this.wakeT <= 0 && dt > 0) { this.wakeT = 0.12; this.wake.add(tp.x - Math.cos(tp.heading) * 10.5, 0, tp.z - Math.sin(tp.heading) * 10.5, 1); }
+    if (camera) this.wake.update(dt, camera, time);
     const rf = this.raft;
     rf.position.y = waveHeight(rf.position.x, rf.position.z, time) * 0.35;
     rf.rotation.x = Math.sin(time * 0.8) * 0.012; rf.rotation.z = Math.sin(time * 0.65 + 2) * 0.012;

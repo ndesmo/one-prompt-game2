@@ -11,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { PlaneModel } from './planeModel.js';
 import { Markers } from './markers.js';
+import { Birds } from './birds.js';
 
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
 
@@ -70,6 +71,7 @@ export class View {
     scene.add(propSet.group);
 
     this.markers = new Markers(scene, world);
+    this.birds = new Birds(scene, world);
 
     // shoreline foam map (the rocks are borrowed for one frame, then put back)
     this.ocean.uniforms.uShore.value = rockSet.bakeShore(r, world.rect);
@@ -159,7 +161,8 @@ export class View {
     this.sun.target.position.set(px, py, pz);
     this.sun.position.set(px + A.sunDir.x * 40, py + Math.max(A.sunDir.y, 0.03) * 40, pz + A.sunDir.z * 40);
     this.planeModel.setNight(A.night, skyUniforms.uTime.value);
-    this.props.update(sim, skyUniforms.uTime.value, A.night, pixelScale);
+    this.props.update(sim, skyUniforms.uTime.value, A.night, pixelScale, dt, this.camera);
+    this.birds.update(this.props.trawler.position);
     this.ready = !!(this.skyReady && this.modelReady);
     if (this.skyReady) this.sky.updateEnv(tod);
     this.ocean.update(this.camPos.x, this.camPos.z);
