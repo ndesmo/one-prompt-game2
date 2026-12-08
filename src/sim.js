@@ -166,7 +166,9 @@ export class Sim {
     p.roll += p.rollVel * DT;
 
     // Pitch: stick commands a pitch rate; hands-off, the nose eases back to level.
-    const wantPitchVel = y * 0.95 - (Math.abs(y) < 0.05 ? p.pitch * 0.55 : 0);
+    // Slowed right down near the sea with hands off, she settles gently: that is how you land.
+    const settle = ctrl.slow && Math.abs(y) < 0.05 && p.y < 70 ? -0.075 : 0;
+    const wantPitchVel = y * 0.95 - (Math.abs(y) < 0.05 ? (p.pitch - settle) * 0.55 : 0);
     p.pitchVel = damp(p.pitchVel, wantPitchVel, 7, DT);
     p.pitch = clamp(p.pitch + p.pitchVel * DT, -1.0, 1.0);
     if (Math.abs(p.pitch) >= 1.0) p.pitchVel = 0;
@@ -204,7 +206,7 @@ export class Sim {
 
     // Sea.
     if (p.y <= FLOAT_H) {
-      const soft = p.vy > -7.5 && p.pitch > -0.22 && Math.abs(p.roll) < 0.6;
+      const soft = p.vy > -10 && p.pitch > -0.3 && Math.abs(p.roll) < 0.7;
       if (soft) {
         p.onWater = true;
         p.y = FLOAT_H;

@@ -40,6 +40,7 @@ export class Ribbon {
             a = smoothstep(0.0, 0.25, rag) * (0.12 + 0.5 * cover) * (0.35 + 0.65 * vDat.y) * smoothstep(0.0, 0.12, vDat.y);
           }
           vec3 light = skySample(vec3(0.0, 1.0, 0.0)) * 1.1 + uSunCol * uSunVis * 0.22 + 0.02;
+          light = light * (1.0 + uNight * 1.5) + uNight * vec3(0.09, 0.1, 0.13);
           vec3 col = uColor * mix(vec3(1.0), light, uLit);
           col = applyHaze(col, vWorld, cameraPosition);
           gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));

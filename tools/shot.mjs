@@ -22,7 +22,7 @@ await withPage({ width: w, height: h, touch: args.includes('--touch') }, async (
   if (steps) await page.evaluate((n) => window.__game.step(n), steps);
   for (const k of (opt('keys', '') || '').split(',').filter(Boolean)) {
     const [key, ms] = k.split(':');
-    if (ms) { await page.keyboard.down(key); await page.waitForTimeout(+ms); if (!k.endsWith('!')) await page.keyboard.up(key); }
+    if (ms) { await page.keyboard.down(key); await page.waitForTimeout(parseFloat(ms)); if (!k.endsWith('!')) await page.keyboard.up(key); }
     else { await page.keyboard.press(key); await page.waitForTimeout(150); }
   }
   if (evalJs) console.log('eval:', JSON.stringify(await page.evaluate(evalJs)));

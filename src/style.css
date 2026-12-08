@@ -2,8 +2,10 @@ html, body { margin: 0; height: 100%; background: #0b0f16; overflow: hidden; fon
 canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .hidden { display: none !important; }
 .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; text-shadow: 0 2px 18px rgba(0,0,0,.55); }
+#title { justify-content: flex-start; padding-top: 9vh; box-sizing: border-box; }
+#title #startPrompt { position: absolute; bottom: 12vh; left: 0; right: 0; }
 #title h1 { font-size: clamp(48px, 11vw, 150px); letter-spacing: .18em; margin: 0 0 0 .18em; font-weight: 400; }
-#title h2 { font-size: clamp(16px, 2.4vw, 30px); font-weight: 400; font-style: italic; margin: .2em 0 2.2em; opacity: .9; }
+#title h2 { font-size: clamp(16px, 2.4vw, 30px); font-weight: 400; font-style: italic; margin: .2em 0 0; opacity: .9; }
 #title p { font-size: clamp(15px, 1.7vw, 22px); margin: .4em 1em; }
 #title .keys { font-size: clamp(11px, 1.1vw, 15px); opacity: .8; font-family: system-ui, sans-serif; position: absolute; bottom: 4vh; }
 #hud { position: fixed; inset: 0; pointer-events: none; font-family: system-ui, 'Segoe UI', sans-serif; text-shadow: 0 1px 6px rgba(0,0,0,.6); }
@@ -22,5 +24,33 @@ canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block;
 #banner small { display: block; font-size: .45em; font-family: system-ui, sans-serif; letter-spacing: .12em; opacity: .85; margin-top: .3em; }
 #hint { position: absolute; left: 0; right: 0; bottom: 12vh; text-align: center; font-size: clamp(14px, 1.5vw, 19px); opacity: 0; transition: opacity .5s; }
 #hint b, #title b, #pause b { font-family: system-ui, sans-serif; font-size: .85em; border: 1px solid rgba(255,255,255,.6); border-radius: 5px; padding: 1px 7px; background: rgba(0,0,0,.25); }
-#ending { background: radial-gradient(ellipse at center, rgba(0,0,0,0) 30%, rgba(0,0,0,.45)); }
+#ending { background: linear-gradient(90deg, rgba(5,8,14,.72), rgba(5,8,14,.25) 42%, rgba(5,8,14,0) 62%); align-items: flex-start; text-align: left; padding-left: max(7vw, env(safe-area-inset-left)); box-sizing: border-box; animation: fadeIn 2.5s ease both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+#ending .endTitle { font-size: clamp(24px, 3.6vw, 48px); font-weight: 400; margin: 0 0 .7em; }
+#ending table { border-collapse: collapse; font-size: clamp(14px, 1.5vw, 20px); }
+#ending td { padding: .22em 1.6em .22em 0; }
+#ending td:last-child { color: #ffd27a; letter-spacing: .2em; }
+#ending p { font-family: system-ui, sans-serif; font-size: clamp(12px, 1.15vw, 15px); opacity: .85; letter-spacing: .04em; margin: 1.4em 0 0; }
+#ending h3 { font-size: clamp(22px, 3vw, 40px); font-style: italic; font-weight: 400; color: #ffd27a; margin: .5em 0 0; }
+#ending b { border: 1px solid rgba(255,255,255,.6); border-radius: 5px; padding: 1px 7px; background: rgba(0,0,0,.25); font-size: .9em; }
 #pause { background: rgba(5,8,14,.5); }
+
+.tc { display: none; }
+body.touch .tc { display: revert; }
+body.touch .kb { display: none; }
+#touch { position: fixed; inset: 0; pointer-events: none; display: none; font-family: system-ui, sans-serif; }
+body.touch.playing #touch { display: block; }
+#touch button, #btnPause { pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; border: 2px solid rgba(255,244,226,.75); color: #fff4e2; background: rgba(10,16,26,.32); border-radius: 50%; font: 600 15px system-ui, sans-serif; letter-spacing: .08em; position: absolute; backdrop-filter: blur(3px); }
+#touch button.on { background: rgba(255,210,122,.5); }
+#btnDrop { right: max(4vw, env(safe-area-inset-right)); bottom: 9vh; width: 25vmin; height: 25vmin; max-width: 150px; max-height: 150px; font-size: 18px; background: rgba(179,38,30,.5); }
+#btnBoost { right: calc(max(4vw, env(safe-area-inset-right)) + min(27vmin, 162px)); bottom: 5vh; width: 21vmin; height: 21vmin; max-width: 124px; max-height: 124px; }
+#btnSlow { right: calc(max(4vw, env(safe-area-inset-right)) + 2vmin); bottom: calc(9vh + min(27vmin, 162px)); width: 16vmin; height: 16vmin; max-width: 96px; max-height: 96px; font-size: 13px; }
+#btnTilt { right: max(3vw, env(safe-area-inset-right)); top: 3vh; width: auto; height: auto; padding: 8px 14px; border-radius: 18px; font-size: 12px; }
+#btnPause { display: none; right: 3vw; top: 3vh; width: 40px; height: 40px; font-size: 13px; }
+body.touch #btnPause { display: block; right: auto; left: 50%; margin-left: -20px; }
+#stick { position: absolute; width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 2px solid rgba(255,244,226,.4); background: rgba(10,16,26,.18); display: none; }
+#stickKnob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: rgba(255,244,226,.6); }
+body.touch #gauges { bottom: auto; top: calc(3vh + 62px); }
+body.touch #hint { bottom: auto; top: 30vh; }
+body.touch #task { left: max(3vw, env(safe-area-inset-left)); }
+@media (max-height: 480px) { #banner { top: 11vh; } #taskName { font-size: 19px; } #gauges .g span { font-size: 20px; } }

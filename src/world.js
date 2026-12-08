@@ -6,7 +6,7 @@ export const SEA_Y = 0;
 export const FLOAT_H = 1.85; // height of the plane's origin above the water when floating
 
 export const HOME = { x: 0, z: 0 };
-export const START = { x: 60, z: 0, yaw: Math.PI / 2 }; // facing west
+export const START = { x: 42, z: 37, yaw: Math.PI / 2 }; // facing west
 
 // Delivery targets in route order. `y` is the height a sack lands at.
 export const TARGETS = [

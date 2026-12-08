@@ -51,6 +51,13 @@ input.onPause = () => {
   paused = !paused;
   $('pause').classList.toggle('hidden', !paused);
 };
+input.onTap = (e) => {
+  if (e.pointerType === 'touch') input.enableTilt();
+  if (paused) { input.onPause(); return; }
+  if (sim.phase === 'title') input.ctrl.start = true;
+  if (sim.phase === 'ending' && sim.endTimer > 4) location.search = '';
+};
+const T = (kb, touch) => (input.touch ? touch : kb);
 input.onRestart = () => { if (sim.phase === 'play' && sim.plane.crashed <= 0) sim.respawn(); };
 
 const GRADE = { bullseye: 'Bullseye!', good: 'Good drop', ok: 'Delivered' };
@@ -63,18 +70,20 @@ function handle(ev) {
     case 'start':
       $('title').classList.add('hidden');
       hud.show(true);
-      hud.hint('Hold <b>Shift</b> to open the throttle, then <b>S</b> to lift off', 12);
+      document.body.classList.add('playing');
+      input.recentre();
+      hud.hint(T('Hold <b>Shift</b> to open the throttle, then <b>S</b> to lift off', 'Hold <b>BOOST</b> to open the throttle; she lifts off by herself'), 12);
       break;
     case 'liftoff':
-      if (sim.leg === 0 && sim.gatesHit === 0) hud.hint('<b>A</b> <b>D</b> bank and turn &nbsp; <b>W</b> <b>S</b> pitch &nbsp; follow the marker', 9);
+      if (sim.leg === 0 && sim.gatesHit === 0) hud.hint(T('<b>A</b> <b>D</b> bank and turn &nbsp; <b>W</b> <b>S</b> pitch &nbsp; follow the marker', 'Tilt or drag to bank and climb &nbsp; follow the marker'), 9);
       break;
     case 'gate':
-      if (sim.leg === 0 && sim.gatesHit === 1) hud.hint('Rings refill <b>Shift</b> boost. Line the white circle up with the target and press <b>Space</b>', 10);
+      if (sim.leg === 0 && sim.gatesHit === 1) hud.hint(T('Rings refill <b>Shift</b> boost. Line the white circle up with the target and press <b>Space</b>', 'Rings refill <b>BOOST</b>. Line the white circle up with the target and press <b>DROP</b>'), 10);
       break;
     case 'delivered': {
       const next = sim.leg < world.targets.length ? `Next: ${world.targets[sim.leg].blurb}` : 'The lamp is lit. Bring her home.';
       hud.banner(`${GRADE[ev.grade]}<small>${ev.target.name} · ${next}</small>`, 4.5);
-      if (sim.leg >= world.targets.length) hud.hint('Hold <b>C</b> to slow down and settle onto the water in the harbour', 14);
+      if (sim.leg >= world.targets.length) hud.hint(T('Hold <b>C</b> to slow down and settle onto the water in the harbour', 'Hold <b>SLOW</b> and settle onto the water in the harbour'), 14);
       break;
     }
     case 'miss':
@@ -85,6 +94,7 @@ function handle(ev) {
       break;
     case 'landed':
       hud.show(false);
+      document.body.classList.remove('playing');
       showEnding();
       break;
   }
@@ -97,14 +107,15 @@ function showEnding() {
   $('ending').innerHTML = `<h2 class="endTitle">The evening mail is in</h2>
     <table>${rows}</table>
     <p>${fmtTime(s.time)} in the air · ${s.gates} of ${s.gatesTotal} rings · ${s.crashes} ${s.crashes === 1 ? 'crash' : 'crashes'}</p>
-    <h3>${s.rank}</h3><p class="again">Press <b>Enter</b> to fly again</p>`;
+    <h3>${s.rank}</h3><p class="again"><span class="kb">Press <b>Enter</b> to fly again</span><span class="tc">Tap to fly again</span></p>`;
   setTimeout(() => $('ending').classList.remove('hidden'), manual ? 0 : 2500);
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Enter' && sim.phase === 'ending' && sim.endTimer > 3) location.search = '';
 });
 
-if (sim.phase === 'play') { $('title').classList.add('hidden'); hud.show(true); }
+if (sim.phase === 'play') { $('title').classList.add('hidden'); hud.show(true); document.body.classList.add('playing'); }
+if (q.has('touch')) input.setTouch();
 
 function stepOnce() {
   const ctrl = input.sample(DT);

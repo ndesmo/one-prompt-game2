@@ -180,7 +180,7 @@ export class PropSet {
     this.glow.geometry.attributes.position.needsUpdate = true;
     if (this.beamMat) {
       this.beam.rotation.y = time * 0.5;
-      this.beamMat.uniforms.uGlow.value = 0.02 + lit * 0.3;
+      this.beamMat.uniforms.uGlow.value = 0.015 + lit * 0.16;
     }
   }
 }

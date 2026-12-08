@@ -114,13 +114,36 @@ export class View {
     const fx = -Math.sin(this.camYaw), fz = -Math.cos(this.camYaw);
     const want = new THREE.Vector3(px - fx * dist * cp, py + height - sp * dist + 0.6, pz - fz * dist * cp);
     want.y = Math.max(want.y, 1.2);
+    const look = new THREE.Vector3(px + fx * 14 * cp, py + 1.6 + sp * 14 * 0.6, pz + fz * 14 * cp);
+    // title and ending: a slow orbit instead of the chase view, blended in and out
+    const cineOn = sim.phase !== 'play';
+    this.cine = damp(this.cine ?? (cineOn ? 1 : 0), cineOn ? 1 : 0, cineOn ? 0.9 : 1.6, dt);
+    if (this.cine > 0.002) {
+      this.cineT = (this.cineT || 0) + dt;
+      let ang, rad, hgt;
+      if (sim.phase === 'ending') { const e = Math.min(sim.endTimer, 40); ang = yaw - 2.3 - e * 0.045; rad = 20 + e * 0.35; hgt = 3.5 + e * 0.22; }
+      else { ang = yaw - 2.3 + Math.sin(this.cineT * 0.11) * 0.2; rad = 21; hgt = 2.4 + Math.sin(this.cineT * 0.17) * 0.5; }
+      const k = this.cine * this.cine * (3 - 2 * this.cine);
+      let cw, cl;
+      if (sim.phase === 'ending') {
+        // look past the plane at the lit harbour and the lighthouse, plane to the right of the card
+        const e = Math.min(sim.endTimer, 60);
+        const a0 = Math.atan2(92 - pz, 40 - px) + Math.sin(e * 0.05) * 0.25;
+        const dx = Math.cos(a0), dz = Math.sin(a0);
+        cw = new THREE.Vector3(px - dx * rad, py + hgt, pz - dz * rad);
+        cl = new THREE.Vector3(px + dz * 8 + dx * 10, py + 4, pz - dx * 8 + dz * 10);
+      } else {
+        cw = new THREE.Vector3(px - Math.sin(ang) * rad, py + hgt, pz - Math.cos(ang) * rad);
+        cl = new THREE.Vector3(px + Math.sin(ang - 1.1) * 5.5, py + 3.6, pz + Math.cos(ang - 1.1) * 5.5);
+      }
+      want.lerp(cw, k); look.lerp(cl, k);
+    }
     if (!this.camInit) { this.camPos.copy(want); this.camInit = true; }
     this.camPos.lerp(want, 1 - Math.exp(-dt * (crashed ? 1.5 : 9)));
     this.camera.position.copy(this.camPos);
-    const look = new THREE.Vector3(px + fx * 14 * cp, py + 1.6 + sp * 14 * 0.6, pz + fz * 14 * cp);
     this.camera.up.set(0, 1, 0);
     this.camera.lookAt(look);
-    this.camera.rotateZ(-this.camRoll);
+    this.camera.rotateZ(-this.camRoll * (1 - this.cine));
     const fov = 60 + speedK * 14;
     if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = damp(this.camera.fov, fov, 3, dt); this.camera.updateProjectionMatrix(); }
 
