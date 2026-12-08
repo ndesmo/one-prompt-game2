@@ -21,7 +21,7 @@ export class GameAudio {
     if (!AC) return;
     const ctx = (this.ctx = new AC());
     const master = (this.master = ctx.createGain());
-    master.gain.value = 1.3;
+    master.gain.value = 1.8;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.3;
     master.connect(comp).connect(ctx.destination);
@@ -104,7 +104,7 @@ export class GameAudio {
 
     // music bus
     this.music = ctx.createGain();
-    this.music.gain.value = 0.5;
+    this.music.gain.value = 0.68;
     this.music.connect(master);
     this.music.connect(this.reverb);
     this.sfx = ctx.createGain();
@@ -125,7 +125,7 @@ export class GameAudio {
 
   toggleMute() {
     this.muted = !this.muted;
-    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 1.3, this.ctx.currentTime, 0.05);
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 1.8, this.ctx.currentTime, 0.05);
     return this.muted;
   }
 
