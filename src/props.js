@@ -70,7 +70,8 @@ export class PropSet {
       node.traverse((o) => {
         if (o.isMesh || !/_Lamp_/.test(o.name)) return;
         const red = node.name === 'Station' && /mast/.test(o.name);
-        this.lamps.push({ obj: o, pos: new THREE.Vector3(), big: /lighthouse/.test(o.name), color: red ? [1, 0.16, 0.08] : [1, 0.78, 0.45], blink: red });
+        const win = /_Lamp_win/.test(o.name);
+        this.lamps.push({ obj: o, pos: new THREE.Vector3(), big: /lighthouse/.test(o.name), color: red ? [1, 0.16, 0.08] : win ? [1, 0.6, 0.25] : [1, 0.78, 0.45], blink: red, win });
       });
       if (!p.moving) {
         const geos = [];
@@ -92,7 +93,7 @@ export class PropSet {
     const g = new THREE.BufferGeometry();
     this.lampPos = new Float32Array(n * 3);
     const lc = new Float32Array(n * 4);
-    this.lamps.forEach((l, i) => { lc[i * 4] = l.color[0]; lc[i * 4 + 1] = l.color[1]; lc[i * 4 + 2] = l.color[2]; lc[i * 4 + 3] = l.big ? 5 : l.blink ? 1.6 : 1; });
+    this.lamps.forEach((l, i) => { lc[i * 4] = l.color[0]; lc[i * 4 + 1] = l.color[1]; lc[i * 4 + 2] = l.color[2]; lc[i * 4 + 3] = l.big ? 5 : l.blink ? 1.6 : l.win ? 0.6 : 1; });
     g.setAttribute('position', new THREE.BufferAttribute(this.lampPos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('lc', new THREE.BufferAttribute(lc, 4));
     this.glowMat = new THREE.ShaderMaterial({
@@ -106,7 +107,7 @@ export class PropSet {
         void main() { vec2 d = gl_PointCoord * 2.0 - 1.0; float r = length(d);
           float a = pow(max(0.0, 1.0 - r), 2.6) + 0.6 * pow(max(0.0, 1.0 - r * 3.0), 2.0);
           float far = exp(-vDist * 0.00012);
-          gl_FragColor = vec4(vC.rgb * a * uGlow * far * 2.2, 1.0);
+          gl_FragColor = vec4(vC.rgb * a * uGlow * far * 4.0, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,

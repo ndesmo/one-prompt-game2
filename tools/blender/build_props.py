@@ -154,6 +154,8 @@ class Builder:
             zc = zc if zc is not None else min(1.15, wall_h - h - 0.25)
             glow = rng.random() < lit
             mat, tint = ("glass", WARM) if glow else ("paint", DARK)
+            if glow:
+                self.empty("Lamp_win%d" % len(self.empties), wx * 1.03, wy * 1.03, zc + h * 0.5)
             if along_x:
                 self.box(wx, wy, zc, w, 0.1, h, mat, tint)
                 self.box(wx, wy, zc - 0.08, w + 0.2, 0.18, 0.08, "paint", WHITE)
