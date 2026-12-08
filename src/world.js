@@ -21,7 +21,7 @@ export const RADII = { bull: 7, good: 16, ok: 32 };
 
 // Named, hand-placed rock bodies. kind: 'island' (broad, low, lived on) or 'stack'.
 const FIXED = [
-  { name: 'Harrow', kind: 'island', x: 330, z: 150, r: 300, h: 46, seed: 11, bay: { ang: Math.PI, width: 1.1, depth: 0.55 } },
+  { name: 'Harrow', kind: 'island', x: 520, z: 150, r: 220, h: 60, seed: 11 },
   { name: "Gannet's Rest", kind: 'island', x: -3290, z: -2060, r: 250, h: 120, seed: 12 },
   { name: 'Needle', kind: 'stack', x: -1010, z: -3900, r: 120, h: 150, seed: 13 },
   { name: 'Old Tom', kind: 'stack', x: 2900, z: 500, r: 85, h: 236, seed: 16, flatTop: true },
@@ -81,6 +81,19 @@ export function buildWorld(seed = 7) {
     rocks.push({ name: 'stack' + rocks.length, kind: 'stack', x, z, r, h, seed: 100 + rocks.length });
   }
 
+  // Which Blender-built shape each rock uses: the one whose proportions are closest, with some variety.
+  const ASPECTS = [2.5, 4.0, 1.6, 3.0, 3.2, 1.1, 5.0, 2.8];
+  for (const rock of rocks) {
+    const want = rock.h / rock.r;
+    const ranked = ASPECTS.map((a, i) => ({ i, d: Math.abs(Math.log(a / want)) })).sort((p, q) => p.d - q.d);
+    rock.variant = ranked[rng() < 0.6 ? 0 : 1].i;
+    rock.rot = rng() * Math.PI * 2;
+  }
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (const r of rocks) { minX = Math.min(minX, r.x - r.r * 2.5); maxX = Math.max(maxX, r.x + r.r * 2.5); minZ = Math.min(minZ, r.z - r.r * 2.5); maxZ = Math.max(maxZ, r.z + r.r * 2.5); }
+  const side = Math.max(maxX - minX, maxZ - minZ) + 200;
+  const rect = { x: (minX + maxX) / 2 - side / 2, z: (minZ + maxZ) / 2 - side / 2, w: side, h: side };
+
   // Gates: three per leg, offset from the direct line so the route weaves.
   const gates = [];
   const legs = [];
@@ -111,5 +124,5 @@ export function buildWorld(seed = 7) {
     legs.push({ index: k, from: a, to: b, length: len, gates: legGates, target: k < TARGETS.length ? TARGETS[k] : null });
   }
 
-  return { seed, rocks, gates, legs, targets: TARGETS, route };
+  return { seed, rocks, gates, legs, targets: TARGETS, route, rect };
 }

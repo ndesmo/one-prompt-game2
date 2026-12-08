@@ -15,7 +15,7 @@ import { PlaneModel } from './planeModel.js';
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
 
 export class View {
-  constructor(canvas, world, sim, rockGeoms) {
+  constructor(canvas, world, sim, rockSet) {
     this.world = world;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     this.pixelRatio = Math.min(window.devicePixelRatio, 1.5);
@@ -47,12 +47,8 @@ export class View {
     this.composer.addPass(new OutputPass());
 
     // rocks
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x8b8378, roughness: 0.95, flatShading: false });
-    for (const { rock, geo } of rockGeoms) {
-      const m = new THREE.Mesh(geo, rockMat);
-      m.position.set(rock.x, 0, rock.z);
-      scene.add(m);
-    }
+    scene.add(rockSet.group);
+    this.rockSet = rockSet;
 
     // plane
     this.plane = new THREE.Group();
@@ -113,6 +109,11 @@ export class View {
     this.sackGeo = new THREE.BoxGeometry(1.0, 0.7, 0.7);
     this.sackMat = new THREE.MeshStandardMaterial({ color: 0xc9a56b, roughness: 0.9 });
     this.sackMeshes = new Map();
+
+    // shoreline foam map (the rocks are borrowed for one frame, then put back)
+    this.ocean.uniforms.uShore.value = rockSet.bakeShore(r, world.rect);
+    this.ocean.uniforms.uShoreRect.value.set(world.rect.x, world.rect.z, world.rect.w, world.rect.h);
+    scene.add(rockSet.group);
 
     this.resize();
     window.addEventListener('resize', () => this.resize());

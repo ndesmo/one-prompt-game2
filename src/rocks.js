@@ -1,86 +1,218 @@
-// Rock geometry and collision. Grey-box version: noisy lathe shapes built in code.
+// Rocks: Blender-built stack variants, instanced across the world, textured in world space,
+// with collision against the same meshes and a baked map of the shoreline for foam.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { fbm3, smoothstep, clamp } from './util.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { skyUniforms } from './atmos.js';
 
-// Radius multiplier along the height of a stack: undercut at the waterline, a bulge, a shoulder.
-function profile(t, rock) {
-  if (rock.kind === 'island') {
-    // broad base, steep cliff, nearly flat top
-    return 1.0 - 0.1 * t - 0.5 * smoothstep(0.75, 1.0, t);
-  }
-  const waist = 1 - 0.18 * Math.exp(-((t - 0.06) ** 2) / 0.004);
-  const taper = 1 - 0.3 * t;
-  const top = rock.flatTop ? 1 - 0.25 * smoothstep(0.93, 1, t) : 1 - 0.75 * smoothstep(0.82, 1.0, t) ** 1.5;
-  return waist * taper * top;
+export const VARIANT_ASPECTS = [2.5, 4.0, 1.6, 3.0, 3.2, 1.1, 5.0, 2.8];
+const BASE_R = 0.9; // waterline radius of the unit models
+
+export function loadRockVariants() {
+  return new Promise((resolve, reject) => {
+    new GLTFLoader().load('./models/rocks.glb', (gltf) => {
+      const variants = [];
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const i = parseInt(o.name.replace('Stack', ''), 10);
+        const g = o.geometry;
+        g.computeBoundingBox();
+        variants[i] = { geometry: g, bvh: new MeshBVH(g) };
+      });
+      resolve(variants);
+    }, undefined, reject);
+  });
 }
 
-export function buildRockGeometry(rock) {
-  const segs = rock.kind === 'island' ? 72 : 40;
-  const rings = rock.kind === 'island' ? 22 : 30;
-  const depth = 18; // metres below the waterline
-  const pos = [];
-  const idx = [];
-  const s = rock.seed;
-  for (let j = 0; j <= rings; j++) {
-    const yy = -depth + ((rock.h + depth) * j) / rings;
-    const t = clamp(yy / rock.h, 0, 1);
-    for (let i = 0; i <= segs; i++) {
-      const a = (i / segs) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      // noise sampled on a cylinder so it wraps cleanly
-      const n1 = fbm3(ca * 1.3 + 5, yy / (rock.r * 2.2), sa * 1.3 + 5, s, 4) - 0.5;
-      const n2 = fbm3(ca * 4 + 9, yy / (rock.r * 0.5), sa * 4 + 9, s + 50, 3) - 0.5;
-      let r = rock.r * profile(t, rock) * (1 + n1 * 0.7 + n2 * 0.18);
-      if (rock.bay) {
-        // carve a harbour bay into one side of an island
-        let d = Math.atan2(Math.sin(a - rock.bay.ang), Math.cos(a - rock.bay.ang));
-        r *= 1 - rock.bay.depth * Math.exp(-(d * d) / (rock.bay.width * rock.bay.width * 0.25));
-      }
-      const yTop = j === rings ? yy + (fbm3(ca * 2, 0, sa * 2, s + 9) - 0.5) * rock.h * 0.08 : yy;
-      pos.push(ca * r, yTop, sa * r);
-    }
-  }
-  const row = segs + 1;
-  for (let j = 0; j < rings; j++) {
-    for (let i = 0; i < segs; i++) {
-      const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  // cap
-  const capStart = pos.length / 3;
-  let ty = 0;
-  for (let i = 0; i <= segs; i++) ty += pos[(rings * row + i) * 3 + 1];
-  ty /= row;
-  pos.push(0, ty + rock.h * (rock.flatTop || rock.kind === 'island' ? 0.0 : 0.04), 0);
-  for (let i = 0; i < segs; i++) idx.push(rings * row + i, capStart, rings * row + i + 1);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+function loadTex(url, srgb) {
+  const t = new THREE.TextureLoader().load(url);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
-// Collision against every rock, each with its own BVH in local space.
-export class RockCollider {
-  constructor() {
+export function rockMatrix(rock, out = new THREE.Matrix4()) {
+  const s = rock.r / BASE_R;
+  return out.compose(
+    new THREE.Vector3(rock.x, 0, rock.z),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rock.rot || 0),
+    new THREE.Vector3(s, rock.h, s)
+  );
+}
+
+function makeRockMaterial() {
+  const uniforms = {
+    uCliff: { value: loadTex('./tex/cliff_diff.jpg', true) },
+    uCliffN: { value: loadTex('./tex/cliff_nor.jpg', false) },
+    uGrass: { value: loadTex('./tex/grass_diff.jpg', true) },
+  };
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, vertexColors: true });
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, skyUniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRockPos; varying vec3 vRockN; varying float vAO;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n vAO = color.r;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        {
+          mat4 m = modelMatrix;
+          #ifdef USE_INSTANCING
+            m = m * instanceMatrix;
+          #endif
+          vRockPos = (m * vec4(transformed, 1.0)).xyz;
+          mat3 m3 = mat3(m);
+          vRockN = m3 * (objectNormal / vec3(dot(m3[0], m3[0]), dot(m3[1], m3[1]), dot(m3[2], m3[2])));
+        }`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vRockPos; varying vec3 vRockN; varying float vAO;
+        uniform sampler2D uCliff; uniform sampler2D uCliffN; uniform sampler2D uGrass;
+        vec3 rockWorldN;
+        float rhash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float rnoise(vec3 x) { vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(rhash(i), rhash(i + vec3(1,0,0)), f.x), mix(rhash(i + vec3(0,1,0)), rhash(i + vec3(1,1,0)), f.x), f.y),
+                     mix(mix(rhash(i + vec3(0,0,1)), rhash(i + vec3(1,0,1)), f.x), mix(rhash(i + vec3(0,1,1)), rhash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+        vec3 triCliff(vec3 p, vec3 bw, float s) {
+          return texture2D(uCliff, p.zy * s).rgb * bw.x + texture2D(uCliff, p.xz * s).rgb * bw.y + texture2D(uCliff, p.xy * s).rgb * bw.z;
+        }`)
+      .replace('#include <color_fragment>', `
+        vec3 wn = normalize(vRockN);
+        vec3 bw = pow(abs(wn), vec3(5.0)); bw /= (bw.x + bw.y + bw.z);
+        vec3 p = vRockPos;
+        // two scales of the same photographed cliff, so it neither repeats from afar nor blurs up close
+        vec3 big = triCliff(p + vec3(0.0, rnoise(p * 0.02) * 9.0, 0.0), bw, 1.0 / 46.0);
+        vec3 small = triCliff(p, bw, 1.0 / 9.0);
+        vec3 rock = big * (0.55 + small * 1.5);
+        float macro = rnoise(p * 0.035) * 0.6 + rnoise(p * 0.11) * 0.4;
+        rock *= mix(vec3(0.62, 0.6, 0.62), vec3(1.05, 0.98, 0.9), macro);
+        rock = mix(vec3(dot(rock, vec3(0.33))), rock, 0.72) * 0.62;
+        // pale guano streaks under the tops, dark tide band at the foot
+        float streak = smoothstep(0.62, 0.9, rnoise(vec3(p.x * 0.35, p.y * 0.03, p.z * 0.35))) * (1.0 - bw.y);
+        rock = mix(rock, vec3(0.6, 0.58, 0.52), streak * 0.16);
+        float tide = 1.0 - smoothstep(1.0, 5.5 + rnoise(p * 0.4) * 2.5, p.y);
+        rock = mix(rock, rock * vec3(0.3, 0.33, 0.3), tide * 0.85);
+        // grass wherever the rock is flat enough and high enough
+        vec3 grass = texture2D(uGrass, p.xz / 13.0).rgb * (0.55 + 0.9 * texture2D(uGrass, p.xz / 71.0).g);
+        grass = grass * vec3(0.5, 0.74, 0.34) * 1.25;
+        float flatness = smoothstep(0.56, 0.8, wn.y + (rnoise(p * 0.5) - 0.5) * 0.3);
+        float g = flatness * smoothstep(4.0, 9.0, p.y);
+        vec3 alb = mix(rock, grass, g);
+        float ao = mix(vAO, 1.0, g * 0.6);
+        diffuseColor.rgb = alb * mix(0.45, 1.0, ao);
+        float rockGrass = g; float rockTide = tide; float rockAO = ao;
+        // surface detail from the cliff's normal map, same projection as the colour
+        vec3 tx = texture2D(uCliffN, p.zy / 9.0).xyz * 2.0 - 1.0;
+        vec3 tz = texture2D(uCliffN, p.xy / 9.0).xyz * 2.0 - 1.0;
+        vec3 tx2 = texture2D(uCliffN, p.zy / 46.0).xyz * 2.0 - 1.0;
+        vec3 tz2 = texture2D(uCliffN, p.xy / 46.0).xyz * 2.0 - 1.0;
+        vec3 perturb = bw.x * vec3(0.0, tx.y + tx2.y, (tx.x + tx2.x) * sign(wn.x)) + bw.z * vec3((tz.x + tz2.x) * sign(wn.z), tz.y + tz2.y, 0.0);
+        rockWorldN = normalize(wn + perturb * 0.75 * (1.0 - g));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(mix(0.93, 1.0, rockGrass), 0.42, rockTide * 0.8);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize(mat3(viewMatrix) * rockWorldN);`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        reflectedLight.indirectDiffuse *= rockAO;
+        reflectedLight.indirectSpecular *= rockAO * rockAO;`);
+  };
+  mat.customProgramCacheKey = () => 'rock-v1';
+  return mat;
+}
+
+export class RockSet {
+  constructor(world, variants) {
+    this.world = world;
+    this.variants = variants;
+    this.group = new THREE.Group();
+    this.material = makeRockMaterial();
     this.items = [];
     this._sphere = new THREE.Sphere();
+    this._v = new THREE.Vector3();
+    const byVariant = variants.map(() => []);
+    for (const rock of world.rocks) byVariant[rock.variant].push(rock);
+    const m = new THREE.Matrix4();
+    byVariant.forEach((rocks, vi) => {
+      if (!rocks.length) return;
+      const mesh = new THREE.InstancedMesh(variants[vi].geometry, this.material, rocks.length);
+      rocks.forEach((rock, i) => {
+        rockMatrix(rock, m);
+        mesh.setMatrixAt(i, m);
+        const s = rock.r / BASE_R;
+        this.items.push({ rock, bvh: variants[vi].bvh, inv: m.clone().invert(), minScale: Math.min(s, rock.h), boundR: rock.r * 2.1, boundH: rock.h * 1.08 });
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.frustumCulled = false;
+      this.group.add(mesh);
+    });
   }
-  add(geometry, x, y, z, boundR, boundH) {
-    const bvh = new MeshBVH(geometry);
-    this.items.push({ bvh, x, y, z, boundR, boundH });
-  }
+
   hitSphere(x, y, z, r) {
     for (const it of this.items) {
-      const dx = x - it.x, dz = z - it.z;
+      const dx = x - it.rock.x, dz = z - it.rock.z;
       const br = it.boundR + r;
-      if (dx * dx + dz * dz > br * br || y - r > it.y + it.boundH) continue;
-      this._sphere.center.set(dx, y - it.y, dz);
-      this._sphere.radius = r;
+      if (dx * dx + dz * dz > br * br || y - r > it.boundH) continue;
+      this._sphere.center.set(x, y, z).applyMatrix4(it.inv);
+      this._sphere.radius = r / it.minScale;
       if (it.bvh.intersectsSphere(this._sphere)) return true;
     }
     return false;
+  }
+
+  // Bake a top-down map: 1 inside rock at the waterline, fading to 0 about 35 m out to sea.
+  bakeShore(renderer, rect) {
+    const size = Math.min(4096, renderer.capabilities.maxTextureSize);
+    const opts = { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    const a = new THREE.WebGLRenderTarget(size, size, opts), b = new THREE.WebGLRenderTarget(size, size, opts);
+    const slice = new THREE.ShaderMaterial({
+      uniforms: { uRect: { value: new THREE.Vector4(rect.x, rect.z, rect.w, rect.h) } },
+      vertexShader: `uniform vec4 uRect; varying float vY;
+        void main() {
+          mat4 m = modelMatrix;
+          #ifdef USE_INSTANCING
+            m = m * instanceMatrix;
+          #endif
+          vec4 wp = m * vec4(position, 1.0);
+          vY = wp.y;
+          gl_Position = vec4((wp.xz - uRect.xy) / uRect.zw * 2.0 - 1.0, 0.0, 1.0);
+        }`,
+      fragmentShader: `varying float vY; void main() { if (vY < 0.4) discard; gl_FragColor = vec4(1.0); }`,
+      side: THREE.DoubleSide, depthTest: false, depthWrite: false,
+    });
+    const scene = new THREE.Scene();
+    const cam = new THREE.Camera();
+    const saved = [];
+    for (const mesh of this.group.children) { saved.push(mesh.material); mesh.material = slice; }
+    scene.add(this.group);
+    const prevRT = renderer.getRenderTarget();
+    const prevClear = renderer.getClearColor(new THREE.Color()), prevAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 1);
+    renderer.setRenderTarget(a);
+    renderer.clear();
+    renderer.render(scene, cam);
+    this.group.children.forEach((mesh, i) => { mesh.material = saved[i]; });
+    scene.remove(this.group);
+
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: { uTex: { value: null }, uDir: { value: new THREE.Vector2() } },
+      vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: `uniform sampler2D uTex; uniform vec2 uDir; varying vec2 vUv;
+        void main() { float s = 0.0; float w = 0.0;
+          for (int i = -8; i <= 8; i++) { float k = exp(-float(i * i) / 34.0); s += texture2D(uTex, vUv + uDir * float(i)).r * k; w += k; }
+          gl_FragColor = vec4(s / w); }`,
+      depthTest: false, depthWrite: false,
+    }));
+    const qs = new THREE.Scene();
+    qs.add(quad);
+    const px = 1.7 / size;
+    for (const [src, dst, dir] of [[a, b, [px, 0]], [b, a, [0, px]]]) {
+      quad.material.uniforms.uTex.value = src.texture;
+      quad.material.uniforms.uDir.value.set(dir[0], dir[1]);
+      renderer.setRenderTarget(dst);
+      renderer.render(qs, cam);
+    }
+    renderer.setRenderTarget(prevRT);
+    renderer.setClearColor(prevClear, prevAlpha);
+    b.dispose();
+    return a.texture;
   }
 }

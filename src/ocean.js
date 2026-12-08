@@ -117,6 +117,9 @@ export class Ocean {
         ${SKY_GLSL}
         ${WAVE_GLSL}
         uniform sampler2D uNormalMap; uniform sampler2D uShore; uniform vec4 uShoreRect;
+        float fhash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+        float fnoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
         varying vec3 vWorld; varying vec2 vBase; varying float vFade;
         void main() {
           vec3 V = cameraPosition - vWorld;
@@ -144,8 +147,8 @@ export class Ocean {
           // the body of the water: deep blue-green lit by the sky overhead and a little sun through wave tops
           vec3 skyUp = skySample(vec3(0.0, 1.0, 0.0));
           float crest = clamp(vWorld.y * 0.9 + 0.35, 0.0, 1.5) * vFade;
-          vec3 body = vec3(0.012, 0.055, 0.085) * (dot(skyUp, vec3(0.6)) + 0.15)
-                    + vec3(0.02, 0.13, 0.12) * crest * (0.25 + dot(uSunCol, vec3(0.05)));
+          vec3 body = vec3(0.010, 0.042, 0.070) * (dot(skyUp, vec3(0.6)) + 0.15)
+                    + vec3(0.012, 0.085, 0.09) * crest * (0.25 + dot(uSunCol, vec3(0.05)));
           vec3 col = mix(body, refl, F);
 
           // sun glitter: a broad sheen plus sharp sparkles from the detail normals
@@ -156,14 +159,18 @@ export class Ocean {
           // foam around rocks, from a baked map of distance to shore
           vec2 suv = (vWorld.xz - uShoreRect.xy) / uShoreRect.zw;
           if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) {
-            float sh = texture2D(uShore, suv).r;   // 1 at the rock, falling to 0 about 40 m out
-            float lap = sin(sh * 26.0 - uTime * 1.3 + n3.a * 6.0) * 0.5 + 0.5;
-            float foam = smoothstep(0.5, 0.92, sh + (n1.a - 0.5) * 0.35) + smoothstep(0.25, 0.7, sh) * lap * smoothstep(0.52, 0.8, n2.a + n1.a * 0.5) * 0.9;
+            float sh = clamp(texture2D(uShore, suv).r * 2.0, 0.0, 1.0);   // 1 at the rock face, falling to 0 about 35 m out
+            float fn = fnoise(p * 0.22 + uTime * vec2(0.05, 0.03)) * 0.6 + fnoise(p * 0.9 - uTime * vec2(0.09, 0.05)) * 0.4;
+            float surge = 0.5 + 0.5 * sin(uTime * 0.7 + fnoise(p * 0.02) * 6.0);
+            float lap = pow(sin(sh * 16.0 - uTime * 1.0 + fn * 5.0) * 0.5 + 0.5, 3.0);
+            float foam = smoothstep(0.5 - surge * 0.12, 0.92, sh + (fn - 0.5) * 0.75)
+                       + smoothstep(0.08, 0.45, sh) * lap * smoothstep(0.42, 0.7, fn) * 0.75;
             foam = clamp(foam, 0.0, 1.0);
-            vec3 foamCol = (skyUp * 0.8 + uSunCol * 0.22 + 0.02) * vec3(0.95, 0.97, 1.0);
+            // foam is matt white: lit by the whole sky and the sun, so it reads brighter than the water round it
+            vec3 foamCol = (skyUp * 1.5 + skySample(normalize(vec3(R.x, 0.35, R.z))) * 0.7 + uSunCol * uSunVis * 0.32 + 0.02) * vec3(0.95, 0.97, 1.0);
             col = mix(col, foamCol, foam * 0.92);
             // rocks darken the reflection close in
-            col *= mix(1.0, 0.72, smoothstep(0.2, 0.9, sh) * (1.0 - foam));
+            col *= mix(1.0, 0.6, smoothstep(0.1, 0.9, sh) * (1.0 - foam));
           }
           // whitecaps on the steepest crests, sparse
           float cap = smoothstep(0.78, 1.0, vWorld.y * 0.9 + n1.a * 0.55 + n3.a * 0.3 - 0.35) * vFade;
@@ -172,7 +179,7 @@ export class Ocean {
           col = applyHaze(col, vWorld, cameraPosition);
           gl_FragColor = vec4(col, 1.0);
           #ifdef DEBUG_N
-          gl_FragColor = vec4(N.xzy * 0.5 + 0.5, 1.0);
+          gl_FragColor = vec4(texture2D(uShore, (vWorld.xz - uShoreRect.xy) / uShoreRect.zw).rrr, 1.0);
           #endif
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

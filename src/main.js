@@ -1,6 +1,6 @@
 import { buildWorld, HOME } from './world.js';
 import { Sim, DT } from './sim.js';
-import { buildRockGeometry, RockCollider } from './rocks.js';
+import { loadRockVariants, RockSet } from './rocks.js';
 import { Input } from './input.js';
 import { View } from './view.js';
 import { Hud } from './hud.js';
@@ -9,9 +9,8 @@ const q = new URLSearchParams(location.search);
 const num = (k) => (q.has(k) ? parseFloat(q.get(k)) : null);
 
 const world = buildWorld(7);
-const rockGeoms = world.rocks.map((rock) => ({ rock, geo: buildRockGeometry(rock) }));
-const collider = new RockCollider();
-for (const { rock, geo } of rockGeoms) collider.add(geo, rock.x, 0, rock.z, rock.r * 1.7, rock.h * 1.15);
+const rockSet = new RockSet(world, await loadRockVariants());
+const collider = rockSet;
 
 const sim = new Sim(world, collider, { leg: num('leg') });
 if (num('tod') != null) sim.todOverride = num('tod');
@@ -22,7 +21,7 @@ if (q.has('pos')) {
 
 const canvas = document.getElementById('c');
 const input = new Input(canvas);
-const view = new View(canvas, world, sim, rockGeoms);
+const view = new View(canvas, world, sim, rockSet);
 const hud = new Hud();
 const $ = (id) => document.getElementById(id);
 
