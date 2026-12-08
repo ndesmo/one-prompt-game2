@@ -11,7 +11,7 @@ export const START = { x: 60, z: 0, yaw: Math.PI / 2 }; // facing west
 // Delivery targets in route order. `y` is the height a sack lands at.
 export const TARGETS = [
   { id: 'raft', name: 'Kettle Buoy', blurb: 'the mail raft', x: -1700, y: 0.6, z: 350, kind: 'raft' },
-  { id: 'village', name: "Gannet's Rest", blurb: 'the village jetty', x: -2985, y: 1.5, z: -1795, kind: 'jetty' },
+  { id: 'village', name: "Gannet's Rest", blurb: 'the village jetty', x: -2935, y: 1.5, z: -1752, kind: 'jetty' },
   { id: 'cove', name: "Needle's Eye", blurb: 'the cove behind the arch', x: -900, y: 1.5, z: -3700, kind: 'jetty' },
   { id: 'trawler', name: 'the Marigold', blurb: 'a trawler under way', x: 2000, y: 3.0, z: -2700, kind: 'boat', orbitR: 380, orbitSpeed: 6.5 },
   { id: 'station', name: 'Old Tom', blurb: 'the weather station on the summit', x: 2900, y: 236, z: 500, kind: 'summit' },

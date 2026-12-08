@@ -1,7 +1,6 @@
 // Everything drawn: scene, camera, plane, rocks, sea, markers.
 import * as THREE from 'three';
 import { clamp, damp, lerp, angleDiff } from './util.js';
-import { RADII } from './world.js';
 import { SPEED, DT } from './sim.js';
 import { skyUniforms, applyAtmosphere } from './atmos.js';
 import { Sky, loadSkyTextures } from './sky.js';
@@ -16,7 +15,7 @@ import { Markers } from './markers.js';
 function lerpAngle(a, b, t) { return a + angleDiff(b, a) * t; }
 
 export class View {
-  constructor(canvas, world, sim, rockSet) {
+  constructor(canvas, world, sim, rockSet, propSet) {
     this.world = world;
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
     this.pixelRatio = Math.min(window.devicePixelRatio, 1.5);
@@ -67,23 +66,8 @@ export class View {
     sc.left = -8; sc.right = 8; sc.top = 8; sc.bottom = -8; sc.near = 10; sc.far = 80;
     sun.shadow.bias = -0.0015; sun.shadow.normalBias = 0.03;
 
-    // target discs (grey-box stand-ins until the props are built)
-    this.targetMeshes = [];
-    for (const t of world.targets) {
-      const grp = new THREE.Group();
-      const ring = (r0, r1, c) => {
-        const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, side: THREE.DoubleSide }));
-        grp.add(m); return m;
-      };
-      ring(0, RADII.bull, 0xb3261e).position.y = 0.12;
-      ring(RADII.bull, RADII.good, 0xe9e2d0).position.y = 0.08;
-      ring(RADII.good, RADII.ok, 0xb3261e).position.y = 0.04;
-      scene.add(grp);
-      this.targetMeshes.push(grp);
-    }
-    this.homeBeam = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, 500, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.35, fog: false, depthWrite: false }));
-    this.homeBeam.position.set(0, 250, 0);
-    scene.add(this.homeBeam);
+    this.props = propSet;
+    scene.add(propSet.group);
 
     this.markers = new Markers(scene, world);
 
@@ -140,12 +124,6 @@ export class View {
     const fov = 60 + speedK * 14;
     if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = damp(this.camera.fov, fov, 3, dt); this.camera.updateProjectionMatrix(); }
 
-    // targets
-    this.world.targets.forEach((tg, i) => {
-      const p = sim.targetPos(tg);
-      this.targetMeshes[i].position.set(p.x, p.y, p.z);
-    });
-    this.homeBeam.visible = sim.leg >= this.world.targets.length && sim.phase === 'play';
     const pixelScale = (this.renderer.domElement.height * 0.5) / Math.tan((this.camera.fov * Math.PI) / 360);
     this.markers.update(sim, { x: px, y: py, z: pz, yaw, pitch, roll }, dt, this.camera, pixelScale);
 
@@ -158,6 +136,7 @@ export class View {
     this.sun.target.position.set(px, py, pz);
     this.sun.position.set(px + A.sunDir.x * 40, py + Math.max(A.sunDir.y, 0.03) * 40, pz + A.sunDir.z * 40);
     this.planeModel.setNight(A.night, skyUniforms.uTime.value);
+    this.props.update(sim, skyUniforms.uTime.value, A.night, pixelScale);
     this.ready = !!(this.skyReady && this.modelReady);
     if (this.skyReady) this.sky.updateEnv(tod);
     this.ocean.update(this.camPos.x, this.camPos.z);

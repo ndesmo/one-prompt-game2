@@ -25,7 +25,7 @@ export class Ribbon {
         void main() { vDat = dat; vWorld = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `${SKY_GLSL}
         uniform vec3 uColor; uniform float uLit; varying vec2 vDat; varying vec3 vWorld;
-        float h(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+        float h(vec2 p) { p = fract(mod(p, 289.0) * vec2(0.1234, 0.3454)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float n(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
         void main() {

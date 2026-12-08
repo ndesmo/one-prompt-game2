@@ -3,6 +3,7 @@ import { Sim, DT } from './sim.js';
 import { loadRockVariants, RockSet } from './rocks.js';
 import { Input } from './input.js';
 import { View } from './view.js';
+import { loadProps, PropSet } from './props.js';
 import { Hud } from './hud.js';
 import { GameAudio } from './audio.js';
 
@@ -10,8 +11,20 @@ const q = new URLSearchParams(location.search);
 const num = (k) => (q.has(k) ? parseFloat(q.get(k)) : null);
 
 const world = buildWorld(7);
-const rockSet = new RockSet(world, await loadRockVariants());
-const collider = rockSet;
+const [rockVariants, propRoot] = await Promise.all([loadRockVariants(), loadProps()]);
+const rockSet = new RockSet(world, rockVariants);
+// the summit pad sits on whatever the rock really is up there
+{
+  const st = world.targets.find((t) => t.id === 'station');
+  let top = -Infinity;
+  for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI * 2, r = i === 8 ? 0 : 8; top = Math.max(top, rockSet.heightAt(st.x + Math.cos(a) * r, st.z + Math.sin(a) * r)); }
+  if (top > 0) st.y = Math.round((top + 0.3) * 10) / 10;
+}
+const propSet = new PropSet(world, propRoot);
+const collider = {
+  hitSphere: (x, y, z, r) => rockSet.hitSphere(x, y, z, r) || propSet.hitSphere(x, y, z, r),
+  hitRock: (x, y, z, r) => rockSet.hitSphere(x, y, z, r),
+};
 
 const sim = new Sim(world, collider, { leg: num('leg') });
 if (num('tod') != null) sim.todOverride = num('tod');
@@ -22,7 +35,7 @@ if (q.has('pos')) {
 
 const canvas = document.getElementById('c');
 const input = new Input(canvas);
-const view = new View(canvas, world, sim, rockSet);
+const view = new View(canvas, world, sim, rockSet, propSet);
 const hud = new Hud();
 const audio = new GameAudio();
 const wake = () => audio.start();

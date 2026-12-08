@@ -359,7 +359,7 @@ export class Sim {
         s.state = 'landed';
         s.age = 0;
         this.resolveSack(s, d);
-      } else if (s.target.kind !== 'summit' && this.collider && s.age > 0.3 && this.collider.hitSphere(s.x, s.y, s.z, 0.5)) {
+      } else if (s.target.kind !== 'summit' && this.collider && s.age > 0.3 && this.collider.hitRock(s.x, s.y, s.z, 0.5)) {
         s.state = 'landed'; s.age = 0;
         this.resolveSack(s, 999);
       }

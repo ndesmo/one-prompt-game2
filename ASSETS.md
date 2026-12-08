@@ -24,3 +24,23 @@ Built by scripts in `tools/blender/`, run in Blender through the MCP tools; no t
 | `public/models/rocks.glb` (eight sea-stack shapes) | `tools/blender/build_rocks.py` |
 
 No FLUX-generated images are committed yet.
+
+## Building textures (Poly Haven, CC0)
+
+Used on the harbour, village and other props. Downloaded at 1k from polyhaven.com and re-saved as JPEG by `tools/blender/build_props.py`.
+
+| File | Poly Haven asset | Licence |
+|---|---|---|
+| public/tex/prop_planks.jpg | weathered_planks | CC0 |
+| public/tex/prop_plaster.jpg | white_plaster_02 | CC0 |
+| public/tex/prop_slate.jpg | roof_slates_02 | CC0 |
+| public/tex/prop_iron.jpg | corrugated_iron | CC0 |
+| public/tex/prop_stone.jpg | castle_wall_slates | CC0 |
+
+## Props model
+
+`public/models/props.glb` (harbour, lighthouse, village, raft, trawler, weather station, cove jetty) is built entirely by `tools/blender/build_props.py`; no third-party geometry.
+
+## Sound
+
+All sound is synthesised at run time in `src/audio.js`; there are no audio files.

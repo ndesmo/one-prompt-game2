@@ -117,7 +117,7 @@ export class Ocean {
         ${SKY_GLSL}
         ${WAVE_GLSL}
         uniform sampler2D uNormalMap; uniform sampler2D uShore; uniform vec4 uShoreRect;
-        float fhash(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+        float fhash(vec2 p) { p = fract(mod(p, 289.0) * vec2(0.1234, 0.3454)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
         float fnoise(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(fhash(i), fhash(i + vec2(1, 0)), f.x), mix(fhash(i + vec2(0, 1)), fhash(i + vec2(1, 1)), f.x), f.y); }
         varying vec3 vWorld; varying vec2 vBase; varying float vFade;
@@ -160,16 +160,22 @@ export class Ocean {
           // foam around rocks, from a baked map of distance to shore
           vec2 suv = (vWorld.xz - uShoreRect.xy) / uShoreRect.zw;
           if (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) {
-            float sh = clamp(texture2D(uShore, suv).r * 2.0, 0.0, 1.0);   // 1 at the rock face, falling to 0 about 35 m out
+            float shRaw = texture2D(uShore, suv).r;
+            float sh = clamp(shRaw * 2.0, 0.0, 1.0);   // 1 at the rock face, falling to 0 about 35 m out
             float fn = fnoise(p * 0.22 + uTime * vec2(0.05, 0.03)) * 0.6 + fnoise(p * 0.9 - uTime * vec2(0.09, 0.05)) * 0.4;
             float surge = 0.5 + 0.5 * sin(uTime * 0.7 + fnoise(p * 0.02) * 6.0);
             float lap = pow(sin(sh * 16.0 - uTime * 1.0 + fn * 5.0) * 0.5 + 0.5, 3.0);
             float foam = smoothstep(0.5 - surge * 0.12, 0.92, sh + (fn - 0.5) * 0.75)
                        + smoothstep(0.08, 0.45, sh) * lap * smoothstep(0.42, 0.7, fn) * 0.75;
-            foam = clamp(foam, 0.0, 1.0);
+            // under an overhanging shelf there is dark water, not a sheet of foam
+            foam = clamp(foam, 0.0, 1.0) * (1.0 - 0.9 * smoothstep(0.6, 0.82, shRaw));
+            // close up, foam is lace, not paint
+            float lace = fnoise(p * 2.7 + uTime * vec2(0.12, -0.08)) * 0.55 + fnoise(p * 8.3 - uTime * vec2(0.1, 0.16)) * 0.45;
+            float nearK = 1.0 - smoothstep(120.0, 420.0, length(vWorld.xz - cameraPosition.xz));
+            foam *= mix(1.0, 0.3 + 0.7 * smoothstep(0.3, 0.62, lace + (foam - 0.6) * 0.5), nearK);
             // foam is matt white: lit by the whole sky and the sun, so it reads brighter than the water round it
-            vec3 foamCol = (skyUp * 1.5 + skySample(normalize(vec3(R.x, 0.35, R.z))) * 0.7 + uSunCol * uSunVis * 0.32 + 0.02) * vec3(0.95, 0.97, 1.0);
-            col = mix(col, foamCol, foam * 0.92);
+            vec3 foamCol = (skyUp * 1.5 + skySample(normalize(vec3(R.x, 0.35, R.z))) * 0.7 + uSunCol * uSunVis * 0.32 + 0.02) * vec3(0.8, 0.82, 0.85);
+            col = mix(col, foamCol, foam * 0.9);
             // rocks darken the reflection close in
             col *= mix(1.0, 0.6, smoothstep(0.1, 0.9, sh) * (1.0 - foam));
           }

@@ -138,12 +138,27 @@ export class RockSet {
         rockMatrix(rock, m);
         mesh.setMatrixAt(i, m);
         const s = rock.r / BASE_R;
-        this.items.push({ rock, bvh: variants[vi].bvh, inv: m.clone().invert(), minScale: Math.min(s, rock.h), boundR: rock.r * 2.1, boundH: rock.h * 1.08 });
+        this.items.push({ rock, bvh: variants[vi].bvh, mat: m.clone(), inv: m.clone().invert(), minScale: Math.min(s, rock.h), boundR: rock.r * 2.1, boundH: rock.h * 1.08 });
       });
       mesh.instanceMatrix.needsUpdate = true;
       mesh.frustumCulled = false;
       this.group.add(mesh);
     });
+  }
+
+  // height of the highest rock surface under a point (or -Infinity over open sea)
+  heightAt(x, z) {
+    let best = -Infinity;
+    const ray = new THREE.Ray();
+    for (const it of this.items) {
+      const dx = x - it.rock.x, dz = z - it.rock.z;
+      if (dx * dx + dz * dz > it.boundR * it.boundR) continue;
+      ray.origin.set(x, 2000, z); ray.direction.set(0, -1, 0);
+      ray.applyMatrix4(it.inv);
+      const hit = it.bvh.raycastFirst(ray, THREE.DoubleSide);
+      if (hit) best = Math.max(best, hit.point.applyMatrix4(it.mat).y);
+    }
+    return best;
   }
 
   hitSphere(x, y, z, r) {
