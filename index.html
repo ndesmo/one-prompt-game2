@@ -8,7 +8,7 @@
 <link rel="icon" href="./favicon.svg">
 <link rel="stylesheet" href="./src/style.css">
 </head>
-<body>
+<body class="loading">
 <canvas id="c"></canvas>
 <div id="hud" class="hidden">
   <div id="task"><div id="taskCount"></div><div id="taskName"></div></div>
@@ -32,6 +32,7 @@
 <div id="title" class="overlay">
   <h1>SALTWING</h1>
   <h2>the evening mail</h2>
+  <p id="loading">Fuelling up…</p>
   <p id="startPrompt"><span class="kb">Press <b>Space</b> to start</span><span class="tc">Tap to start</span></p>
   <p class="keys tc">Tilt the phone to fly, or steer with your left thumb &nbsp;·&nbsp; hold <b>BOOST</b> to take off</p>
   <p class="keys kb"><b>A D</b> bank &nbsp; <b>W S</b> pitch (S pulls up, <b>I</b> inverts) &nbsp; <b>Shift</b> throttle / boost &nbsp; <b>C</b> slow &nbsp; <b>Space</b> drop mail</p>

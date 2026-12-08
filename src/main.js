@@ -119,6 +119,7 @@ if (q.has('touch')) input.setTouch();
 
 function stepOnce() {
   const ctrl = input.sample(DT);
+  if (!view.ready) ctrl.start = false; // nothing starts until the world has loaded
   sim.step(ctrl);
   ctrl.start = false;
   if (sim.phase !== 'play') ctrl.drop = false;
@@ -142,6 +143,7 @@ function frame(now) {
   const alpha = manual ? 1 : acc / DT;
   view.update(sim, alpha, paused ? 0 : dt);
   hud.update(sim, view.camera, dt);
+  if (view.ready && document.body.classList.contains('loading')) document.body.classList.remove('loading');
   if (!paused) audio.update(sim, dt);
   else if (audio.ctx) { audio.engGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); audio.windGain.gain.setTargetAtTime(0, audio.ctx.currentTime, 0.1); }
 }

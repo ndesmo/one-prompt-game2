@@ -54,3 +54,9 @@ body.touch #gauges { bottom: auto; top: calc(3vh + 62px); }
 body.touch #hint { bottom: auto; top: 30vh; }
 body.touch #task { left: max(3vw, env(safe-area-inset-left)); }
 @media (max-height: 480px) { #banner { top: 11vh; } #taskName { font-size: 19px; } #gauges .g span { font-size: 20px; } }
+
+canvas#c { transition: opacity 1.2s ease; }
+body.loading canvas#c { opacity: 0; }
+body.loading #startPrompt, body.loading #title .keys { visibility: hidden; }
+#loading { position: absolute; bottom: 12vh; left: 0; right: 0; font-style: italic; opacity: .8; display: none; }
+body.loading #loading { display: block; }
